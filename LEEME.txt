@@ -1,0 +1,14 @@
+TORNEO LA GAMBETA — PROTOTIPO INICIAL
+
+CONTENIDO
+- index.html: pantalla principal
+- styles.css: diseño negro, dorado y blanco
+- app.js: funciones iniciales de administración
+- assets/logo.webp: logo entregado para el torneo
+
+IMPORTANTE
+Esta es una primera versión de demostración. Los datos se guardan en el almacenamiento local del navegador (localStorage).
+Todavía NO es un sistema multiusuario real ni sincroniza entre dispositivos. El usuario/contraseña del organizador y los accesos de delegados son solamente para probar el flujo en este navegador; no usar contraseñas reales ni información sensible.
+Antes de usarlo oficialmente hay que conectar una base de datos y autenticación segura (por ejemplo Supabase), configurar permisos reales para organizador/delegados y habilitar almacenamiento de imágenes.
+La generación del fixture crea una rueda todos contra todos (y opcionalmente segunda rueda desde configuración futura); revisar horarios y fechas manualmente.
+Para probar: abrir index.html en un navegador o publicar esta carpeta en GitHub Pages.

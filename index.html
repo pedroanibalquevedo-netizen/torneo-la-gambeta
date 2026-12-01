@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>Torneo La Gambeta | Gestión</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/logo.webp" alt="Torneo La Gambeta">
+        <div><strong>TORNEO <span>LA GAMBETA</span></strong><small>GESTIÓN OFICIAL · FÚTBOL 9</small></div>
+      </div>
+      <div class="top-actions">
+        <span id="role-pill" class="role-pill">PÚBLICO</span>
+        <button class="btn btn-ghost" id="login-open">Ingresar</button>
+        <button class="btn btn-gold hidden" id="logout">Salir</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">EL TORNEO SE JUEGA ACÁ</p>
+          <h1>Pasión, competencia<br><span>y fair play.</span></h1>
+          <p>Todo el campeonato en un solo lugar: equipos, fixture, posiciones y estadísticas.</p>
+          <div class="hero-actions">
+            <button class="btn btn-gold" data-view="fixture">Ver fixture</button>
+            <button class="btn btn-outline" data-view="tabla">Tabla de posiciones</button>
+          </div>
+        </div>
+        <div class="hero-mark"><img src="assets/logo.webp" alt=""></div>
+      </section>
+
+      <section class="stats-strip" id="summary"></section>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-view="inicio">Resumen</button>
+        <button class="tab" data-view="equipos">Equipos</button>
+        <button class="tab" data-view="fixture">Fixture</button>
+        <button class="tab" data-view="tabla">Posiciones</button>
+        <button class="tab" data-view="goleadores">Goleadores</button>
+        <button class="tab" data-view="fairplay">Fair Play</button>
+      </nav>
+      <section id="content" class="content"></section>
+      <footer><span>TORNEO LA GAMBETA</span><span>FÚTBOL 9 · ORGANIZACIÓN Y RESPETO</span></footer>
+    </main>
+  </div>
+
+  <dialog id="login-dialog" class="dialog">
+    <form id="login-form" class="dialog-card">
+      <button type="button" class="dialog-close" data-close>×</button>
+      <p class="eyebrow">ACCESO AL SISTEMA</p>
+      <h2 id="login-title">Ingresar</h2>
+      <div id="setup-note" class="notice hidden">Primera vez: creá el usuario y la contraseña del organizador.</div>
+      <label>Usuario<input id="login-user" required autocomplete="username" placeholder="Tu usuario"></label>
+      <label>Contraseña<input id="login-pass" required type="password" autocomplete="current-password" placeholder="Tu contraseña"></label>
+      <button class="btn btn-gold full" type="submit" id="login-submit">Ingresar</button>
+      <p id="login-error" class="error"></p>
+      <small class="muted">Prototipo inicial: los datos se guardan solamente en este navegador.</small>
+    </form>
+  </dialog>
+  <dialog id="edit-dialog" class="dialog">
+    <form id="edit-form" class="dialog-card">
+      <button type="button" class="dialog-close" data-close>×</button>
+      <div id="edit-body"></div>
+      <button class="btn btn-gold full" type="submit">Guardar</button>
+    </form>
+  </dialog>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
