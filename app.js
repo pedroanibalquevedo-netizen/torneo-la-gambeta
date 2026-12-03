@@ -16,7 +16,7 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
-function nav(){ $('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none'; }
+function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none'; }
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-small" data-act="${act}">${label}</button>`:''}
 function render(){
