@@ -44,6 +44,7 @@
         <button class="tab" data-view="tabla">Posiciones</button>
         <button class="tab" data-view="goleadores">Goleadores</button>
         <button class="tab" data-view="fairplay">Fair Play</button>
+        <button class="tab" data-view="sanciones">Sanciones</button>
       </nav>
       <section id="content" class="content"></section>
       <footer><span>TORNEO LA GAMBETA</span><span>FÚTBOL 9 · ORGANIZACIÓN Y RESPETO</span></footer>
@@ -84,7 +85,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=24';
+        app.src = 'app.js?v=25';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
