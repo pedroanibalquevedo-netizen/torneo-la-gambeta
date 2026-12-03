@@ -93,7 +93,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigat
 // ===== Conexión compartida con Supabase =====
 const SB_URL='https://yhhdcqiqhpyqyknmribf.supabase.co';
 const SB_KEY='sb_publishable__tLIKlewti_fWCezGXIP0A_u1vb5TJV';
-const cloud=window.supabase.createClient(SB_URL,SB_KEY);
+const cloud=window.supabase?.createClient ? window.supabase.createClient(SB_URL,SB_KEY) : null;
 let cloudReady=false, cloudBusy=false, cloudTournamentId=null, cloudTournaments=[];
 function cloudError(err,where){console.error('[La Gambeta / Supabase]',where,err);toast('No se pudo sincronizar: '+(err?.message||'revisá la conexión'));}
 function toStatus(s){return ({jugado:'played',programado:'scheduled',postergado:'postponed',suspendido:'suspended'})[s]||'scheduled';}
@@ -153,6 +153,7 @@ async function saveCloudData(){
 }
 save= function(){localStorage.setItem(KEY,JSON.stringify(db));render();saveCloudData();};
 async function startCloudApp(){
+ if(!cloud){toast('No se pudo cargar el servicio de acceso. Revisá la conexión e intentá nuevamente.');console.error('Supabase JS no está disponible en window.supabase');return;}
  try{
   installTournamentPicker();
   // Primero identificar al usuario: las políticas RLS permiten al organizador
