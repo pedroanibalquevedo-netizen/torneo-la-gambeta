@@ -87,3 +87,92 @@ $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();$
 render();
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+
+
+// ===== Conexión compartida con Supabase =====
+const SB_URL='https://yhhdcqiqhpyqyknmribf.supabase.co';
+const SB_KEY='sb_publishable__tLIKlewti_fWCezGXIP0A_u1vb5TJV';
+const cloud=window.supabase.createClient(SB_URL,SB_KEY);
+let cloudReady=false, cloudBusy=false, cloudTournamentId=null, cloudTournaments=[];
+function cloudError(err,where){console.error('[La Gambeta / Supabase]',where,err);toast('No se pudo sincronizar: '+(err?.message||'revisá la conexión'));}
+function toStatus(s){return ({jugado:'played',programado:'scheduled',postergado:'postponed',suspendido:'suspended'})[s]||'scheduled';}
+function fromStatus(s){return ({played:'jugado',scheduled:'programado',postponed:'postergado',suspended:'suspendido'})[s]||'programado';}
+function stableUuid(value){let h1=0x811c9dc5,h2=0x01000193;for(let i=0;i<value.length;i++){h1=Math.imul(h1^value.charCodeAt(i),0x01000193);h2=Math.imul(h2+value.charCodeAt(i),0x85ebca6b);}const hex=(h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0')+(Math.imul(h1^h2,0xc2b2ae35)>>>0).toString(16).padStart(8,'0')+(Math.imul(h2^h1,0x27d4eb2f)>>>0).toString(16).padStart(8,'0');return hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-a'+hex.slice(17,20)+'-'+hex.slice(20,32);}
+function installTournamentPicker(){
+ const actions=$('.top-actions');if(!actions||$('#tournament-select'))return;
+ const select=document.createElement('select');select.id='tournament-select';select.setAttribute('aria-label','Campeonato');select.style.cssText='max-width:125px;background:#171717;color:#f0ca67;border:1px solid #705820;border-radius:7px;padding:8px;font-size:11px';
+ select.addEventListener('change',()=>{cloudTournamentId=select.value;loadCloudData();});
+ actions.insertBefore(select,actions.firstChild);
+}
+async function loadCloudData(){
+ if(!cloudTournamentId)return;
+ cloudBusy=true;
+ try{
+  const [tr,tm,mr]=await Promise.all([
+   cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,contact_phone,is_approved').eq('tournament_id',cloudTournamentId).order('name'),
+   Promise.resolve(null),
+   cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',cloudTournamentId).order('round_number')
+  ]);
+  if(tr.error)throw tr.error;if(mr.error)throw mr.error;
+  const ids=(tr.data||[]).map(t=>t.id);
+  let players=[];
+  if(ids.length){const pr=await cloud.from('players').select('id,first_name,last_name,team_id').in('team_id',ids);if(pr.error)throw pr.error;players=pr.data||[];}
+  db.teams=(tr.data||[]).filter(t=>t.is_approved!==false).map(t=>({id:t.id,name:t.name,logo:t.logo_url||t.crest_url||'',delegate:t.contact_name||'',players:players.filter(p=>p.team_id===t.id).map(p=>[p.first_name,p.last_name].filter(Boolean).join(' '))}));
+  db.matches=(mr.data||[]).map(m=>({id:m.id,round:m.round_number||1,home:m.home_team_id,away:m.away_team_id,date:m.match_date||'',time:m.match_time||'',status:fromStatus(m.status),hg:m.home_score??'',ag:m.away_score??'',note:m.venue||''}));
+  db.scorers=[];db.fair=[];
+  render();
+ }catch(err){cloudError(err,'lectura');}
+ finally{cloudBusy=false;}
+}
+async function saveCloudData(){
+ if(!cloudReady||cloudBusy||!cloudTournamentId||!isAdmin())return;
+ try{
+  const teamRows=db.teams.map(t=>({id:t.id,tournament_id:cloudTournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
+  if(teamRows.length){const r=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});if(r.error)throw r.error;}
+  const playerRows=[];
+  for(const t of db.teams){for(const name of (t.players||[])){const bits=String(name).trim().split(/\s+/);if(!bits[0])continue;playerRows.push({id:stableUuid(t.id+'|'+name.toLowerCase()),team_id:t.id,first_name:bits.shift(),last_name:bits.join(' ')});}}
+  if(playerRows.length){const r=await cloud.from('players').upsert(playerRows,{onConflict:'id'});if(r.error)throw r.error;}
+  const matchRows=db.matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:m.date||null,match_time:m.time||null,venue:m.note||null,round_number:m.round||1,home_score:m.status==='jugado'?Number(m.hg):null,away_score:m.status==='jugado'?Number(m.ag):null,status:toStatus(m.status)}));
+  if(matchRows.length){const r=await cloud.from('matches').upsert(matchRows,{onConflict:'id'});if(r.error)throw r.error;}
+ }catch(err){cloudError(err,'guardado');}
+}
+save= function(){localStorage.setItem(KEY,JSON.stringify(db));render();saveCloudData();};
+async function startCloudApp(){
+ try{
+  installTournamentPicker();
+  const t=await cloud.from('tournaments').select('id,name,rounds,is_published').order('name');
+  if(t.error)throw t.error;
+  cloudTournaments=t.data||[];
+  const picker=$('#tournament-select');
+  if(picker){picker.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');}
+  if(!cloudTournaments.length){toast('No hay campeonatos visibles en Supabase');return;}
+  cloudTournamentId=cloudTournaments[0].id;
+  if(picker)picker.value=cloudTournamentId;
+  const {data:{session}}=await cloud.auth.getSession();
+  if(session)await applyCloudUser(session.user);
+  await loadCloudData();
+  cloudReady=true;
+ }catch(err){cloudError(err,'inicio');}
+}
+async function applyCloudUser(user){
+ const p=await cloud.from('profiles').select('id,role,is_active').eq('id',user.id).maybeSingle();
+ if(p.error)throw p.error;
+ if(!p.data||p.data.is_active===false)throw new Error('Tu usuario no tiene un perfil activo en el torneo.');
+ if(['owner','admin'].includes(p.data.role)){db.session={role:'admin'};}
+ else{
+  const m=await cloud.from('team_members').select('team_id,role').eq('user_id',user.id).eq('role','delegate').limit(1).maybeSingle();
+  if(m.error)throw m.error;
+  if(!m.data)throw new Error('Este usuario no tiene un equipo asignado como delegado.');
+  db.session={role:'delegate',teamId:m.data.team_id};
+ }
+ nav();
+}
+$('#login-open').onclick=()=>{$('#login-title').textContent='Ingresar';$('#setup-note').classList.add('hidden');$('#login-user').type='email';$('#login-user').placeholder='Tu correo electrónico';$('#login-user').previousElementSibling&&( $('#login-user').previousElementSibling.textContent='Correo electrónico');$('#login-submit').textContent='Ingresar';$('#login-dialog').showModal();};
+$('#login-form').onsubmit=async e=>{
+ e.preventDefault();const email=$('#login-user').value.trim(),password=$('#login-pass').value;$('#login-error').textContent='';
+ try{const r=await cloud.auth.signInWithPassword({email,password});if(r.error)throw r.error;await applyCloudUser(r.data.user);$('#login-dialog').close();await loadCloudData();toast('Sesión iniciada');}
+ catch(err){$('#login-error').textContent=err.message||'No se pudo iniciar sesión.';}
+};
+$('#logout').onclick=async()=>{await cloud.auth.signOut();db.session=null;nav();render();toast('Sesión cerrada');};
+startCloudApp();
