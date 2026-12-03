@@ -135,6 +135,9 @@ async function loadCloudData(){
   db.teams=(tr.data||[]).filter(t=>t.is_approved!==false).map(t=>({id:t.id,name:t.name,logo:t.logo_url||t.crest_url||'',delegate:t.contact_name||'',players:players.filter(p=>p.team_id===t.id).map(p=>[p.first_name,p.last_name].filter(Boolean).join(' '))}));
   db.matches=(mr.data||[]).map(m=>({id:m.id,round:m.round_number||1,home:m.home_team_id,away:m.away_team_id,date:m.match_date||'',time:m.match_time||'',status:fromStatus(m.status),hg:m.home_score??'',ag:m.away_score??'',note:m.venue||''}));
   db.scorers=[];db.fair=[];
+  // La sincronización queda habilitada también cuando el primer torneo se crea
+  // después de iniciar sesión (caso de base inicialmente vacía).
+  cloudReady=true;
   render();
  }catch(err){cloudError(err,'lectura');}
  finally{cloudBusy=false;}
@@ -210,8 +213,18 @@ $('#login-form').onsubmit=async e=>{
   if(r.error)throw r.error;
   if(!r.data?.user)throw new Error('Supabase no devolvió un usuario. Volvé a intentarlo.');
   await applyCloudUser(r.data.user);
+  // Volver a consultar los campeonatos ya autenticados: el organizador puede
+  // tener torneos privados que no eran visibles antes de iniciar sesión.
+  const tournamentsResult=await cloud.from('tournaments').select('id,name,is_published').order('name');
+  if(tournamentsResult.error)throw tournamentsResult.error;
+  cloudTournaments=tournamentsResult.data||[];
+  const picker=$('#tournament-select');
+  if(picker)picker.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+  if(!cloudTournaments.some(x=>x.id===cloudTournamentId))cloudTournamentId=cloudTournaments[0]?.id||null;
+  if(picker&&cloudTournamentId)picker.value=cloudTournamentId;
   $('#login-dialog').close();
-  await loadCloudData();
+  if(cloudTournamentId)await loadCloudData();
+  render();
   toast('Sesión iniciada correctamente');
  }catch(err){
   console.error('[La Gambeta / ingreso]',err);
