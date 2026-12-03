@@ -190,9 +190,30 @@ async function applyCloudUser(user){
 }
 $('#login-open').onclick=()=>{$('#login-title').textContent='Ingresar';$('#setup-note').classList.add('hidden');$('#login-user').type='email';$('#login-user').placeholder='Tu correo electrónico';$('#login-user').previousElementSibling&&( $('#login-user').previousElementSibling.textContent='Correo electrónico');$('#login-submit').textContent='Ingresar';$('#login-dialog').showModal();};
 $('#login-form').onsubmit=async e=>{
- e.preventDefault();const email=$('#login-user').value.trim(),password=$('#login-pass').value;$('#login-error').textContent='';
- try{const r=await cloud.auth.signInWithPassword({email,password});if(r.error)throw r.error;await applyCloudUser(r.data.user);$('#login-dialog').close();await loadCloudData();toast('Sesión iniciada');}
- catch(err){$('#login-error').textContent=err.message||'No se pudo iniciar sesión.';}
+ e.preventDefault();
+ const email=$('#login-user').value.trim(),password=$('#login-pass').value;
+ const errorBox=$('#login-error'),submit=$('#login-submit');
+ errorBox.textContent='';
+ errorBox.style.cssText='display:block;min-height:22px;margin:12px 0;color:#ffb0a8;font-size:14px;font-weight:700;line-height:1.45';
+ if(!email||!password){errorBox.textContent='Ingresá tu correo y contraseña.';return;}
+ const originalLabel=submit.textContent;
+ submit.disabled=true;submit.textContent='Ingresando...';
+ try{
+  const r=await cloud.auth.signInWithPassword({email,password});
+  if(r.error)throw r.error;
+  if(!r.data?.user)throw new Error('Supabase no devolvió un usuario. Volvé a intentarlo.');
+  await applyCloudUser(r.data.user);
+  $('#login-dialog').close();
+  await loadCloudData();
+  toast('Sesión iniciada correctamente');
+ }catch(err){
+  console.error('[La Gambeta / ingreso]',err);
+  const message=err?.message||err?.error_description||'No se pudo iniciar sesión. Revisá la conexión y los datos ingresados.';
+  errorBox.textContent='No se pudo ingresar: '+message;
+  toast('Error al ingresar. Leé el mensaje en la ventana.');
+ }finally{
+  submit.disabled=false;submit.textContent=originalLabel;
+ }
 };
 $('#logout').onclick=async()=>{await cloud.auth.signOut();db.session=null;nav();render();toast('Sesión cerrada');};
 startCloudApp();
