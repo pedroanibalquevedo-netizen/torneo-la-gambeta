@@ -75,10 +75,31 @@ function matchForm(m={}){let opts=db.teams.map(t=>`<option value="${t.id}">${esc
 function scorerForm(s={}){let opts=db.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');openEdit(s.id?'Editar goleador':'Nuevo goleador',`<div class="field"><label>Jugador<input id="f-name" required value="${esc(s.name||'')}"></label></div><div class="field"><label>Equipo<select id="f-team">${opts}</select></label></div><div class="field"><label>Goles<input id="f-goals" type="number" min="0" value="${s.goals??1}"></label></div>${fileField('Foto del jugador','f-photo')}`,async()=>{let photo=await readFile($('#f-photo'));let obj={id:s.id||crypto.randomUUID(),name:$('#f-name').value.trim(),teamId:$('#f-team').value,goals:+$('#f-goals').value,photo:photo||s.photo||''};if(!obj.name)throw Error('Ingresá el nombre del jugador');if(s.id)db.scorers=db.scorers.map(x=>x.id===s.id?obj:x);else db.scorers.push(obj);save();});if(s.teamId)$('#f-team').value=s.teamId;}
 function fairForm(){let opts=db.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');openEdit('Cargar Fair Play',`<div class="field"><label>Equipo<select id="f-team">${opts}</select></label></div><div class="form-grid"><div class="field"><label>Tarjetas amarillas<input id="f-yellow" type="number" min="0" value="0"></label></div><div class="field"><label>Tarjetas rojas<input id="f-red" type="number" min="0" value="0"></label></div></div>`,()=>{db.fair.push({id:crypto.randomUUID(),teamId:$('#f-team').value,yellow:+$('#f-yellow').value,red:+$('#f-red').value});save();});}
 function delegateForm(){openEdit('Crear acceso delegado',`<div class="field"><label>Usuario<input id="f-user" required></label></div><div class="field"><label>Contraseña<input id="f-pass" type="password" required></label></div><div class="field"><label>Equipo<select id="f-team">${db.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label></div><div class="notice">El delegado podrá iniciar sesión y consultar solamente la información de su equipo. En esta versión de prueba el acceso queda guardado en este navegador.</div>`,()=>{if(!$('#f-user').value.trim()||!$('#f-pass').value)throw Error('Completá usuario y contraseña');db.delegates.push({id:crypto.randomUUID(),user:$('#f-user').value.trim(),pass:$('#f-pass').value,teamId:$('#f-team').value});save();});}
-function generateFixture(){if(db.teams.length<2){toast('Necesitás al menos 2 equipos');return;}if(db.matches.length&&!confirm('Ya existe un fixture. ¿Querés reemplazarlo?'))return;let arr=db.teams.map(t=>t.id);if(arr.length%2)arr.push(null);let n=arr.length,rounds=[];for(let r=0;r<n-1;r++){let games=[];for(let i=0;i<n/2;i++){let a=arr[i],b=arr[n-1-i];if(a&&b)games.push({id:crypto.randomUUID(),round:r+1,home:r%2?b:a,away:r%2?a:b,date:'',time:'',status:'programado',hg:'',ag:'',note:''});}rounds.push(...games);arr=[arr[0],arr[n-1],...arr.slice(1,n-1)];}if(db.rounds===2){let first=[...rounds];rounds.push(...first.map(m=>({...m,id:crypto.randomUUID(),round:m.round+n-1,home:m.away,away:m.home})));}db.matches=rounds;save();toast('Fixture generado correctamente');}
+async function generateFixture(button){
+ if(!isAdmin()){toast('Solo el organizador puede generar el fixture');return;}
+ if(!cloudReady||!cloudTournamentId){toast('Esperá a que cargue el campeonato e intentá nuevamente');return;}
+ if(db.teams.length<2){toast('Necesitás al menos 2 equipos aprobados');return;}
+ if(db.matches.length){toast('Este campeonato ya tiene partidos. No se generará otro fixture encima del existente.');return;}
+ if(!confirm('Se generará el fixture todos contra todos para este campeonato. ¿Continuar?'))return;
+ if(button)button.disabled=true;
+ try{
+  const result=await cloud.rpc('generate_round_robin_fixture',{p_tournament_id:cloudTournamentId});
+  if(result.error)throw result.error;
+  await loadCloudData();
+  view='fixture';
+  render();
+  const count=Number(result.data);
+  toast(Number.isFinite(count)&&count>0?('Fixture generado: '+count+' partidos'):'Fixture generado correctamente');
+ }catch(err){
+  console.error('[La Gambeta / fixture]',err);
+  toast('No se pudo generar el fixture: '+(err?.message||'revisá la configuración'));
+ }finally{
+  if(button)button.disabled=false;
+ }
+}
 function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
  if(a==='add-team')teamForm();if(a==='edit-team')teamForm(db.teams.find(t=>t.id===id));if(a==='delete-team'){let t=db.teams.find(x=>x.id===id);if(t&&confirm('¿Quitar '+t.name+'? Se eliminarán también sus partidos y estadísticas.')){db.teams=db.teams.filter(x=>x.id!==id);db.matches=db.matches.filter(x=>x.home!==id&&x.away!==id);db.scorers=db.scorers.filter(x=>x.teamId!==id);db.fair=db.fair.filter(x=>x.teamId!==id);db.delegates=db.delegates.filter(x=>x.teamId!==id);save();toast('Equipo quitado');}}
- if(a==='generate')generateFixture();if(a==='add-match')matchForm();if(a==='edit-match')matchForm(db.matches.find(m=>m.id===id));
+ if(a==='generate')generateFixture(b);if(a==='add-match')matchForm();if(a==='edit-match')matchForm(db.matches.find(m=>m.id===id));
  if(a==='add-scorer')scorerForm();if(a==='edit-scorer')scorerForm(db.scorers.find(s=>s.id===id));
  if(a==='add-fair')fairForm();if(a==='delegates')delegateForm();
 }
