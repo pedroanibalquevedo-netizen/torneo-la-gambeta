@@ -12,7 +12,7 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
-function nav(){ $$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session); }
+function nav(){ $('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none'; }
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-small" data-act="${act}">${label}</button>`:''}
 function render(){
@@ -103,7 +103,21 @@ function installTournamentPicker(){
  const actions=$('.top-actions');if(!actions||$('#tournament-select'))return;
  const select=document.createElement('select');select.id='tournament-select';select.setAttribute('aria-label','Campeonato');select.style.cssText='max-width:125px;background:#171717;color:#f0ca67;border:1px solid #705820;border-radius:7px;padding:8px;font-size:11px';
  select.addEventListener('change',()=>{cloudTournamentId=select.value;loadCloudData();});
- actions.insertBefore(select,actions.firstChild);
+ const create=document.createElement('button');create.id='create-tournament';create.type='button';create.textContent='+ Torneo';create.className='btn btn-gold';create.style.cssText='padding:8px 10px;font-size:11px;white-space:nowrap;display:none';
+ create.addEventListener('click',async()=>{
+  if(!isAdmin()){toast('Ingresá con el usuario organizador');return;}
+  const name=prompt('Nombre del campeonato (por ejemplo: Torneo La Gambeta +35):');
+  if(!name||!name.trim())return;
+  create.disabled=true;
+  try{
+   const r=await cloud.from('tournaments').insert({name:name.trim(),is_published:false}).select('id,name,is_published').single();
+   if(r.error)throw r.error;
+   cloudTournaments.push(r.data);select.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+   cloudTournamentId=r.data.id;select.value=cloudTournamentId;await loadCloudData();toast('Campeonato creado. Quedó oculto hasta publicarlo.');
+  }catch(err){console.error(err);toast('No se pudo crear: '+(err.message||'revisá permisos de Supabase'));}
+  finally{create.disabled=false;}
+ });
+ actions.insertBefore(create,actions.firstChild);actions.insertBefore(select,create.nextSibling);
 }
 async function loadCloudData(){
  if(!cloudTournamentId)return;
