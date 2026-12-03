@@ -36,34 +36,34 @@ function home(){
  <div class="grid">
  <div class="panel"><h3>Próximo partido</h3>${next?`<b>${teamName(next.home)} vs ${teamName(next.away)}</b><p class="muted">${esc(next.date||'Fecha a confirmar')} · ${esc(next.time||'Horario a confirmar')}</p>`:'<p class="muted">Todavía no hay partidos programados.</p>'}</div>
  <div class="panel"><h3>Equipos participantes</h3><b style="font:36px 'Barlow Condensed';color:var(--gold)">${db.teams.length}</b><p class="muted">Equipos cargados en el torneo</p></div>
- <div class="panel"><h3>Accesos</h3><p class="muted">La información pública está disponible para todos. Los delegados ingresan para consultar solamente su equipo.</p></div>
+ <div class="panel"><h3>Accesos</h3><p class="muted">Toda la información del campeonato está disponible para consultar sin registrarse. Solo el organizador puede modificarla.</p></div>
  </div>
- <div class="panel"><h3>Bienvenidos</h3><p class="muted">Fixture, resultados, posiciones, goleadores y disciplina. Toda la información oficial del campeonato en un solo lugar.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button><button class="btn btn-ghost" data-act="delegates">Usuarios delegados</button></div>':''}</div>`;
+ <div class="panel"><h3>Bienvenidos</h3><p class="muted">Fixture, resultados, posiciones, goleadores y disciplina. Toda la información oficial del campeonato en un solo lugar.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':''}</div>`;
 }
 function teamsView(){
- let teams=db.teams.filter(t=>isAdmin()||db.session?.role!=='delegate'||t.id===db.session.teamId);
+ let teams=db.teams;
  let cards=teams.map(t=>`<div class="panel team-card">${img(t.logo,'team-logo')}<div style="flex:1"><div class="team-name">${esc(t.name)}</div><div class="muted">${esc(t.delegate||'Delegado no asignado')} · ${t.players?.length||0} jugadores</div></div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-team" data-id="${t.id}">Editar</button><button class="btn btn-danger btn-small" data-act="delete-team" data-id="${t.id}">Quitar</button></div>`:''}</div>`).join('');
  return `${sectionHead('Equipos','Clubes y planteles participantes',adminBtn('+ Agregar equipo','add-team'))}${cards||'<div class="empty"><b>No hay equipos cargados</b>El organizador podrá agregar los participantes desde su acceso.</div>'}`;
 }
 function fixtureView(){
  let rounds=[...new Set(db.matches.map(m=>m.round))].sort((a,b)=>a-b);
- let visibleMatches=db.session?.role==='delegate'?db.matches.filter(m=>m.home===db.session.teamId||m.away===db.session.teamId):db.matches;let visibleRounds=[...new Set(visibleMatches.map(m=>m.round))].sort((a,b)=>a-b);let html=visibleRounds.map(r=>`<div class="panel"><h3>Fecha ${r}</h3>${visibleMatches.filter(m=>m.round===r).map(m=>`<div class="match"><div class="match-team">${esc(teamName(m.home))}</div><div class="score">${m.status==='jugado'?`${m.hg} - ${m.ag}`:'vs'}</div><div class="match-team">${esc(teamName(m.away))}</div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-match" data-id="${m.id}">Editar</button><button class="btn btn-gold btn-small" data-act="match-cards" data-id="${m.id}">Acta / tarjetas</button></div>`:''}<div class="match-meta"><span>${esc(m.date||'Fecha a confirmar')} ${esc(m.time||'')}</span>${m.referee?`<span>Árbitro: ${esc(m.referee)}</span>`:''}<span class="status ${m.status}">${m.status}</span>${m.note?`<span>${esc(m.note)}</span>`:''}</div></div>`).join('')}</div>`).join('');
+ let visibleMatches=db.matches;let visibleRounds=[...new Set(visibleMatches.map(m=>m.round))].sort((a,b)=>a-b);let html=visibleRounds.map(r=>`<div class="panel"><h3>Fecha ${r}</h3>${visibleMatches.filter(m=>m.round===r).map(m=>`<div class="match"><div class="match-team">${esc(teamName(m.home))}</div><div class="score">${m.status==='jugado'?`${m.hg} - ${m.ag}`:'vs'}</div><div class="match-team">${esc(teamName(m.away))}</div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-match" data-id="${m.id}">Editar</button><button class="btn btn-gold btn-small" data-act="match-cards" data-id="${m.id}">Acta / tarjetas</button></div>`:''}<div class="match-meta"><span>${esc(m.date||'Fecha a confirmar')} ${esc(m.time||'')}</span>${m.referee?`<span>Árbitro: ${esc(m.referee)}</span>`:''}<span class="status ${m.status}">${m.status}</span>${m.note?`<span>${esc(m.note)}</span>`:''}</div></div>`).join('')}</div>`).join('');
  return `${sectionHead('Fixture','Calendario oficial de partidos',isAdmin()?'<div class="actions"><button class="btn btn-gold btn-small" data-act="generate">Generar fixture</button><button class="btn btn-ghost btn-small" data-act="add-match">+ Partido</button></div>':'')}${html||'<div class="empty"><b>Fixture todavía no generado</b>Cuando el organizador termine de cargar los equipos, podrá generar las fechas automáticamente.</div>'}`;
 }
 function standings(){
  let arr=db.teams.map(t=>{let s={id:t.id,name:t.name,logo:t.logo,pj:0,pg:0,pe:0,pp:0,gf:0,gc:0,pts:0};db.matches.filter(m=>m.status==='jugado').forEach(m=>{if(m.home!==t.id&&m.away!==t.id)return;s.pj++;let own=m.home===t.id?+m.hg:+m.ag,opp=m.home===t.id?+m.ag:+m.hg;s.gf+=own;s.gc+=opp;if(own>opp){s.pg++;s.pts+=3}else if(own===opp){s.pe++;s.pts++}else s.pp++});s.dg=s.gf-s.gc;return s});
  return arr.sort((a,b)=>b.pts-a.pts||b.dg-a.dg||b.gf-a.gf||a.name.localeCompare(b.name));
 }
-function tableView(){let visibleStandings=standings().filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);let rows=visibleStandings.map((t,i)=>`<tr><td><b>${i+1}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td>${t.pg}</td><td>${t.pe}</td><td>${t.pp}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg}</td><td><b style="color:var(--gold2)">${t.pts}</b></td></tr>`).join('');
+function tableView(){let visibleStandings=standings();let rows=visibleStandings.map((t,i)=>`<tr><td><b>${i+1}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td>${t.pg}</td><td>${t.pe}</td><td>${t.pp}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg}</td><td><b style="color:var(--gold2)">${t.pts}</b></td></tr>`).join('');
  return `${sectionHead('Tabla de posiciones','Actualizada automáticamente con los resultados')}${rows?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><b>Sin posiciones todavía</b>Cargá equipos y resultados para ver la tabla.</div>'}`;
 }
 function scorersView(){
- let list=[...db.scorers].filter(s=>isAdmin()||db.session?.role!=='delegate'||s.teamId===db.session.teamId).sort((a,b)=>b.goals-a.goals);
+ let list=[...db.scorers].sort((a,b)=>b.goals-a.goals);
  return `${sectionHead('Tabla de goleadores','Ranking de jugadores y goles',adminBtn('+ Cargar goleador','add-scorer'))}${list.map((s,i)=>`<div class="panel player-row"><span class="rank">${i+1}</span>${s.photo?`<img class="avatar" src="${s.photo}">`:'<span class="avatar" style="display:grid;place-items:center">⚽</span>'}<div class="player-main"><b>${esc(s.name)}</b><small>${esc(teamName(s.teamId))}</small></div><span class="goals">${s.goals}</span>${isAdmin()?`<button class="btn btn-ghost btn-small" data-act="edit-scorer" data-id="${s.id}">Editar</button>`:''}</div>`).join('')||'<div class="empty"><b>Sin goleadores cargados</b>El organizador podrá registrar jugadores y sus goles.</div>'}`;
 }
 
 function sanctionsView(){
- const rows=(db.sanctions||[]).filter(s=>db.session?.role!=='delegate'||s.teamId===db.session.teamId);
+ const rows=db.sanctions||[];
  const active=rows.filter(s=>s.servedDates<s.totalDates),done=rows.filter(s=>s.servedDates>=s.totalDates);
  const card=s=>'<div class="panel"><div class="player-row"><div class="player-main"><b>'+esc(s.playerName)+'</b><small>'+esc(teamName(s.teamId))+' · '+esc(s.reason||'Sin motivo indicado')+'</small></div><span class="badge">'+Math.min(s.servedDates,s.totalDates)+'/'+s.totalDates+' fechas</span></div><p class="muted">'+(s.servedDates>=s.totalDates?'Suspensión cumplida':'Pendientes: '+(s.totalDates-s.servedDates)+' fecha(s)')+'</p>'+(isAdmin()?'<div class="actions">'+(s.servedDates<s.totalDates?'<button class="btn btn-gold btn-small" data-sanction-serve="'+s.id+'">+ Cumplió una fecha</button>':'')+'<button class="btn btn-danger btn-small" data-sanction-delete="'+s.id+'">Eliminar</button></div>':'')+'</div>';
  return sectionHead('Sanciones y suspensiones','Control de fechas impuestas y cumplidas',adminBtn('+ Cargar sanción','add-sanction'))+'<div class="panel"><h3>En curso ('+active.length+')</h3>'+(active.map(card).join('')||'<p class="muted">No hay suspensiones pendientes.</p>')+'</div><div class="panel"><h3>Cumplidas ('+done.length+')</h3>'+(done.map(card).join('')||'<p class="muted">Todavía no hay sanciones cumplidas.</p>')+'</div>';
@@ -94,7 +94,7 @@ async function deleteSanction(id){
 }
 
 function fairView(){
- let visibleTeams=db.teams.filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);
+ let visibleTeams=db.teams;
  let rows=visibleTeams.map(t=>{
   let f=db.fair.filter(x=>x.teamId===t.id);
   let actas=(db.matchCards||[]).filter(x=>x.teamId===t.id);
@@ -218,10 +218,10 @@ function installTournamentPicker(){
   if(!name||!name.trim())return;
   create.disabled=true;
   try{
-   const r=await cloud.from('tournaments').insert({name:name.trim(),is_published:false}).select('id,name,is_published').single();
+   const r=await cloud.from('tournaments').insert({name:name.trim(),is_published:true}).select('id,name,is_published').single();
    if(r.error)throw r.error;
    cloudTournaments.push(r.data);select.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-   cloudTournamentId=r.data.id;select.value=cloudTournamentId;await loadCloudData();toast('Campeonato creado. Quedó oculto hasta publicarlo.');
+   cloudTournamentId=r.data.id;select.value=cloudTournamentId;await loadCloudData();toast('Campeonato creado y visible para todos.');
   }catch(err){console.error(err);toast('No se pudo crear: '+(err.message||'revisá permisos de Supabase'));}
   finally{create.disabled=false;}
  });
@@ -232,7 +232,7 @@ async function loadCloudData(){
  cloudBusy=true;
  try{
   const [tr,mr,sr,fr,cr,dr]=await Promise.all([
-   cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,contact_phone,is_approved').eq('tournament_id',cloudTournamentId).order('name'),
+   cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,is_approved').eq('tournament_id',cloudTournamentId).order('name'),
    cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',cloudTournamentId).order('round_number'),
    cloud.from('scorers').select('id,tournament_id,team_id,player_name,goals,photo_data').eq('tournament_id',cloudTournamentId),
    cloud.from('fair_play').select('id,tournament_id,team_id,yellow_cards,red_cards').eq('tournament_id',cloudTournamentId),
@@ -300,14 +300,12 @@ async function startCloudApp(){
 async function applyCloudUser(user){
  const p=await cloud.from('profiles').select('id,role,is_active').eq('id',user.id).maybeSingle();
  if(p.error)throw p.error;
- if(!p.data||p.data.is_active===false)throw new Error('Tu usuario no tiene un perfil activo en el torneo.');
- if(['owner','admin'].includes(p.data.role)){db.session={role:'admin'};}
- else{
-  const m=await cloud.from('team_members').select('team_id,role').eq('user_id',user.id).eq('role','delegate').limit(1).maybeSingle();
-  if(m.error)throw m.error;
-  if(!m.data)throw new Error('Este usuario no tiene un equipo asignado como delegado.');
-  db.session={role:'delegate',teamId:m.data.team_id};
+ if(!p.data||p.data.is_active===false||!['owner','admin'].includes(p.data.role)){
+  await cloud.auth.signOut();
+  db.session=null;
+  throw new Error('Este acceso es exclusivo del organizador. El torneo se puede consultar sin ingresar.');
  }
+ db.session={role:'admin'};
  nav();
 }
 $('#login-open').onclick=()=>{$('#login-title').textContent='Ingresar';$('#setup-note').classList.add('hidden');$('#login-form').noValidate=true;$('#login-user').type='text';$('#login-user').inputMode='email';$('#login-user').placeholder='Tu correo electrónico';$('#login-submit').textContent='Ingresar';$('#login-dialog').showModal();};
