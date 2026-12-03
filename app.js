@@ -61,8 +61,15 @@ function scorersView(){
  return `${sectionHead('Tabla de goleadores','Ranking de jugadores y goles',adminBtn('+ Cargar goleador','add-scorer'))}${list.map((s,i)=>`<div class="panel player-row"><span class="rank">${i+1}</span>${s.photo?`<img class="avatar" src="${s.photo}">`:'<span class="avatar" style="display:grid;place-items:center">⚽</span>'}<div class="player-main"><b>${esc(s.name)}</b><small>${esc(teamName(s.teamId))}</small></div><span class="goals">${s.goals}</span>${isAdmin()?`<button class="btn btn-ghost btn-small" data-act="edit-scorer" data-id="${s.id}">Editar</button>`:''}</div>`).join('')||'<div class="empty"><b>Sin goleadores cargados</b>El organizador podrá registrar jugadores y sus goles.</div>'}`;
 }
 function fairView(){
- let visibleTeams=db.teams.filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);let rows=visibleTeams.map(t=>{let f=db.fair.filter(x=>x.teamId===t.id);let yellow=f.reduce((a,x)=>a+(+x.yellow||0),0),red=f.reduce((a,x)=>a+(+x.red||0),0);return {...t,yellow,red,score:yellow+red*3}}).sort((a,b)=>a.score-b.score);
- return `${sectionHead('Fair Play','Tabla disciplinaria · menos puntos es mejor',adminBtn('+ Cargar tarjetas','add-fair'))}${rows.length?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Amarillas</th><th>Rojas</th><th>Puntos disciplina</th></tr></thead><tbody>${rows.map((t,i)=>`<tr><td>${i+1}</td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.yellow}</td><td>${t.red}</td><td><b style="color:var(--gold2)">${t.score}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Criterio inicial editable: amarilla = 1 punto; roja = 3 puntos.</p>`:'<div class="empty"><b>Sin equipos</b>Cargá los equipos para iniciar el Fair Play.</div>'}`;
+ let visibleTeams=db.teams.filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);
+ let rows=visibleTeams.map(t=>{
+  let f=db.fair.filter(x=>x.teamId===t.id);
+  let actas=(db.matchCards||[]).filter(x=>x.teamId===t.id);
+  let yellow=f.reduce((a,x)=>a+(+x.yellow||0),0)+actas.filter(x=>x.cardType==='yellow').length;
+  let red=f.reduce((a,x)=>a+(+x.red||0),0)+actas.filter(x=>x.cardType==='red').length;
+  return {...t,yellow,red,score:yellow+red*3};
+ }).sort((a,b)=>a.score-b.score);
+ return `${sectionHead('Fair Play','Tabla disciplinaria · menos puntos es mejor',adminBtn('+ Cargar tarjetas','add-fair'))}${rows.length?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Amarillas</th><th>Rojas</th><th>Puntos disciplina</th></tr></thead><tbody>${rows.map((t,i)=>`<tr><td>${i+1}</td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.yellow}</td><td>${t.red}</td><td><b style="color:var(--gold2)">${t.score}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Las tarjetas cargadas en el acta de cada partido se suman automáticamente. Criterio: amarilla = 1 punto; roja = 3 puntos.</p>`:'<div class="empty"><b>Sin equipos</b>Cargá los equipos para iniciar el Fair Play.</div>'}`;
 }
 function openEdit(title,body,handler){$('#edit-body').innerHTML=`<p class="eyebrow">TORNEO LA GAMBETA</p><h2>${title}</h2>${body}`;editAction=handler;if(!$('#edit-dialog').open)$('#edit-dialog').showModal();}
 function fileField(label,id){return `<div class="field"><label>${label}<input id="${id}" type="file" accept="image/*"></label></div>`}
