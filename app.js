@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const blank=()=>({admin:null,delegates:[],teams:[],matches:[],scorers:[],fair:[],matchCards:[],rounds:1,season:'Torneo La Gambeta',session:null});
 const storedDb=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(err){console.warn('[La Gambeta] Datos locales antiguos dañados; se inicia con una base limpia.',err);return null;}})();
-let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null;
+let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null, keepEditOpen=false, matchCardsMatch=null;
 for(const key of ['delegates','teams','matches','scorers','fair','matchCards'])if(!Array.isArray(db[key]))db[key]=[];
 if(!Number.isFinite(Number(db.rounds)))db.rounds=1;
 db.session=null; // La sesión válida siempre se recupera desde Supabase.
@@ -64,7 +64,7 @@ function fairView(){
  let visibleTeams=db.teams.filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);let rows=visibleTeams.map(t=>{let f=db.fair.filter(x=>x.teamId===t.id);let yellow=f.reduce((a,x)=>a+(+x.yellow||0),0),red=f.reduce((a,x)=>a+(+x.red||0),0);return {...t,yellow,red,score:yellow+red*3}}).sort((a,b)=>a.score-b.score);
  return `${sectionHead('Fair Play','Tabla disciplinaria · menos puntos es mejor',adminBtn('+ Cargar tarjetas','add-fair'))}${rows.length?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Amarillas</th><th>Rojas</th><th>Puntos disciplina</th></tr></thead><tbody>${rows.map((t,i)=>`<tr><td>${i+1}</td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.yellow}</td><td>${t.red}</td><td><b style="color:var(--gold2)">${t.score}</b></td></tr>`).join('')}</tbody></table></div><p class="muted">Criterio inicial editable: amarilla = 1 punto; roja = 3 puntos.</p>`:'<div class="empty"><b>Sin equipos</b>Cargá los equipos para iniciar el Fair Play.</div>'}`;
 }
-function openEdit(title,body,handler){$('#edit-body').innerHTML=`<p class="eyebrow">TORNEO LA GAMBETA</p><h2>${title}</h2>${body}`;editAction=handler;$('#edit-dialog').showModal();}
+function openEdit(title,body,handler){$('#edit-body').innerHTML=`<p class="eyebrow">TORNEO LA GAMBETA</p><h2>${title}</h2>${body}`;editAction=handler;if(!$('#edit-dialog').open)$('#edit-dialog').showModal();}
 function fileField(label,id){return `<div class="field"><label>${label}<input id="${id}" type="file" accept="image/*"></label></div>`}
 function readFile(input){return new Promise(resolve=>{let f=input.files?.[0];if(!f)return resolve('');let r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(f);});}
 function teamForm(t={}){openEdit(t.id?'Editar equipo':'Nuevo equipo',`<div class="field"><label>Nombre del equipo<input id="f-name" required value="${esc(t.name||'')}"></label></div><div class="field"><label>Nombre del delegado<input id="f-delegate" value="${esc(t.delegate||'')}"></label></div>${fileField('Escudo del equipo','f-logo')}<div class="field"><label>Jugadores (uno por línea)<textarea id="f-players" rows="5">${esc((t.players||[]).join('\n'))}</textarea></label></div>`,async()=>{let logo=await readFile($('#f-logo'));let obj={id:t.id||crypto.randomUUID(),name:$('#f-name').value.trim(),delegate:$('#f-delegate').value.trim(),logo:logo||t.logo||'',players:$('#f-players').value.split('\n').map(x=>x.trim()).filter(Boolean)};if(!obj.name)throw Error('Ingresá el nombre del equipo');if(t.id)db.teams=db.teams.map(x=>x.id===t.id?obj:x);else db.teams.push(obj);save();});
@@ -73,6 +73,7 @@ function matchForm(m={}){let opts=db.teams.map(t=>`<option value="${t.id}">${esc
  if(m.home)$('#f-home').value=m.home;if(m.away)$('#f-away').value=m.away;
 }
 function matchCardsForm(m){
+ matchCardsMatch=m;
  const teams=[m.home,m.away].map(id=>db.teams.find(t=>t.id===id)).filter(Boolean);
  const existing=(db.matchCards||[]).filter(c=>c.matchId===m.id);
  const rows=existing.map(c=>'<div class="panel player-row"><div class="player-main"><b>'+esc(c.playerName)+'</b><small>'+esc(teamName(c.teamId))+' · '+(c.cardType==='yellow'?'Amarilla':'Roja')+'</small></div></div>').join('')||'<p class="muted">Todavía no hay tarjetas cargadas para este partido.</p>';
@@ -85,7 +86,7 @@ function matchCardsForm(m){
   const card={id:crypto.randomUUID(),matchId:m.id,teamId,playerName,cardType};
   const result=await cloud.from('match_cards').insert({id:card.id,tournament_id:cloudTournamentId,match_id:card.matchId,team_id:card.teamId,player_name:card.playerName,card_type:card.cardType});
   if(result.error)throw result.error;
-  db.matchCards.push(card);localStorage.setItem(KEY,JSON.stringify(db));render();
+  db.matchCards.push(card);localStorage.setItem(KEY,JSON.stringify(db));render();keepEditOpen=true;
  });
 }
 function scorerForm(s={}){let opts=db.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');openEdit(s.id?'Editar goleador':'Nuevo goleador',`<div class="field"><label>Jugador<input id="f-name" required value="${esc(s.name||'')}"></label></div><div class="field"><label>Equipo<select id="f-team">${opts}</select></label></div><div class="field"><label>Goles<input id="f-goals" type="number" min="0" value="${s.goals??1}"></label></div>${fileField('Foto del jugador','f-photo')}`,async()=>{let photo=await readFile($('#f-photo'));let obj={id:s.id||crypto.randomUUID(),name:$('#f-name').value.trim(),teamId:$('#f-team').value,goals:+$('#f-goals').value,photo:photo||s.photo||''};if(!obj.name)throw Error('Ingresá el nombre del jugador');if(s.id)db.scorers=db.scorers.map(x=>x.id===s.id?obj:x);else db.scorers.push(obj);save();});if(s.teamId)$('#f-team').value=s.teamId;}
@@ -139,7 +140,7 @@ $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
 // El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
-$('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();$('#edit-dialog').close();toast('Cambios guardados');}catch(err){toast(err.message||'No se pudo guardar');}};
+$('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
 render();
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
