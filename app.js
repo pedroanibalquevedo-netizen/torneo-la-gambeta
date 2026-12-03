@@ -180,8 +180,23 @@ async function generateFixture(button){
   if(button)button.disabled=false;
  }
 }
-function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
- if(a==='add-team')teamForm();if(a==='edit-team')teamForm(db.teams.find(t=>t.id===id));if(a==='delete-team'){let t=db.teams.find(x=>x.id===id);if(t&&confirm('¿Quitar '+t.name+'? Se eliminarán también sus partidos y estadísticas.')){db.teams=db.teams.filter(x=>x.id!==id);db.matches=db.matches.filter(x=>x.home!==id&&x.away!==id);db.scorers=db.scorers.filter(x=>x.teamId!==id);db.fair=db.fair.filter(x=>x.teamId!==id);db.delegates=db.delegates.filter(x=>x.teamId!==id);save();toast('Equipo quitado');}}
+async function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
+ if(a==='add-team')teamForm();if(a==='edit-team')teamForm(db.teams.find(t=>t.id===id));if(a==='delete-team'){let t=db.teams.find(x=>x.id===id);if(t&&confirm('¿Quitar '+t.name+'? Se eliminarán también sus partidos y estadísticas.')){b.disabled=true;try{
+  if(!cloudReady||!cloudTournamentId||!isAdmin())throw new Error('Esperá a que sincronice el campeonato e intentá nuevamente.');
+  const matchesResult=await cloud.from('matches').select('id').eq('tournament_id',cloudTournamentId).or('home_team_id.eq.'+id+',away_team_id.eq.'+id);
+  if(matchesResult.error)throw matchesResult.error;
+  const matchIds=(matchesResult.data||[]).map(m=>m.id);
+  const remove=async(table,query)=>{const result=await query;if(result.error)throw result.error;};
+  await remove('match_cards',cloud.from('match_cards').delete().eq('team_id',id));
+  if(matchIds.length)await remove('match_cards',cloud.from('match_cards').delete().in('match_id',matchIds));
+  await remove('matches',cloud.from('matches').delete().eq('tournament_id',cloudTournamentId).or('home_team_id.eq.'+id+',away_team_id.eq.'+id));
+  await remove('scorers',cloud.from('scorers').delete().eq('tournament_id',cloudTournamentId).eq('team_id',id));
+  await remove('fair_play',cloud.from('fair_play').delete().eq('tournament_id',cloudTournamentId).eq('team_id',id));
+  await remove('disciplinary_sanctions',cloud.from('disciplinary_sanctions').delete().eq('tournament_id',cloudTournamentId).eq('team_id',id));
+  await remove('players',cloud.from('players').delete().eq('team_id',id));
+  await remove('teams',cloud.from('teams').delete().eq('tournament_id',cloudTournamentId).eq('id',id));
+  db.teams=db.teams.filter(x=>x.id!==id);db.matches=db.matches.filter(x=>x.home!==id&&x.away!==id);db.scorers=db.scorers.filter(x=>x.teamId!==id);db.fair=db.fair.filter(x=>x.teamId!==id);db.matchCards=(db.matchCards||[]).filter(x=>x.teamId!==id&&!matchIds.includes(x.matchId));db.sanctions=(db.sanctions||[]).filter(x=>x.teamId!==id);db.delegates=db.delegates.filter(x=>x.teamId!==id);save();toast('Equipo y sus datos asociados eliminados');
+ }catch(err){console.error('[La Gambeta / eliminar equipo]',err);toast('No se pudo eliminar: '+(err.message||'revisá la conexión'));b.disabled=false;}}}
  if(a==='generate')generateFixture(b);if(a==='add-match')matchForm();if(a==='edit-match')matchForm(db.matches.find(m=>m.id===id));
  if(a==='match-cards')matchCardsForm(db.matches.find(m=>m.id===id));
  if(a==='add-scorer')scorerForm();if(a==='edit-scorer')scorerForm(db.scorers.find(s=>s.id===id));
