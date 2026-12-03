@@ -200,7 +200,13 @@ $('#login-form').onsubmit=async e=>{
  const originalLabel=submit.textContent;
  submit.disabled=true;submit.textContent='Ingresando...';
  try{
-  const r=await cloud.auth.signInWithPassword({email,password});
+  if(!cloud?.auth)throw new Error('El servicio de acceso no terminó de cargar. Recargá la página e intentá nuevamente.');
+  errorBox.textContent='Conectando con el servidor…';
+  let timeoutId;
+  const r=await Promise.race([
+   cloud.auth.signInWithPassword({email,password}),
+   new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('La conexión con el servidor está tardando demasiado. Revisá tu conexión e intentá otra vez.')),15000);})
+  ]).finally(()=>clearTimeout(timeoutId));
   if(r.error)throw r.error;
   if(!r.data?.user)throw new Error('Supabase no devolvió un usuario. Volvé a intentarlo.');
   await applyCloudUser(r.data.user);
