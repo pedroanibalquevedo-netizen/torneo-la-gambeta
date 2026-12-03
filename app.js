@@ -26,6 +26,7 @@ function render(){
  if(view==='equipos') c.innerHTML=teamsView();
  if(view==='fixture') c.innerHTML=fixtureView();
  if(view==='tabla') c.innerHTML=tableView();
+ if(view==='valla') c.innerHTML=cleanSheetView();
  if(view==='goleadores') c.innerHTML=scorersView();
  if(view==='fairplay') c.innerHTML=fairView();
  if(view==='sanciones') c.innerHTML=sanctionsView();
@@ -56,6 +57,15 @@ function standings(){
 }
 function tableView(){let visibleStandings=standings();let rows=visibleStandings.map((t,i)=>`<tr><td><b>${i+1}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td>${t.pg}</td><td>${t.pe}</td><td>${t.pp}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg}</td><td><b style="color:var(--gold2)">${t.pts}</b></td></tr>`).join('');
  return `${sectionHead('Tabla de posiciones','Actualizada automáticamente con los resultados')}${rows?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><b>Sin posiciones todavía</b>Cargá equipos y resultados para ver la tabla.</div>'}`;
+}
+function cleanSheetView(){
+ let rows=standings().sort((a,b)=>{
+  if(a.pj===0&&b.pj>0)return 1;
+  if(b.pj===0&&a.pj>0)return -1;
+  return a.gc-b.gc||a.name.localeCompare(b.name);
+ });
+ const html=rows.map((t,i)=>`<tr><td><b>${t.pj>0?i+1:'—'}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td><b style="color:var(--gold2)">${t.gc}</b></td></tr>`).join('');
+ return `${sectionHead('Valla menos vencida','Ranking de equipos ordenado por menor cantidad de goles recibidos')}${html?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>GC</th></tr></thead><tbody>${html}</tbody></table></div><p class="muted">Se actualiza automáticamente al cargar o modificar resultados. Los equipos que todavía no jugaron figuran al final, sin posición.</p>`:'<div class="empty"><b>Sin equipos cargados</b>Cuando se carguen equipos y resultados, aparecerá el ranking.</div>'}`;
 }
 function scorersView(){
  let list=[...db.scorers].sort((a,b)=>b.goals-a.goals);
