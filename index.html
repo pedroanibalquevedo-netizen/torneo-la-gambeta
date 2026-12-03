@@ -71,7 +71,29 @@
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
+  <script>
+    (function () {
+      function loadApp() {
+        var app = document.createElement('script');
+        app.src = 'app.js';
+        document.body.appendChild(app);
+      }
+      function loadFallback() {
+        var fallback = document.createElement('script');
+        fallback.src = 'https://unpkg.com/@supabase/supabase-js@2';
+        fallback.onload = loadApp;
+        fallback.onerror = loadApp;
+        document.head.appendChild(fallback);
+      }
+      var supabase = document.createElement('script');
+      supabase.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      supabase.onload = function () {
+        if (window.supabase && window.supabase.createClient) loadApp();
+        else loadFallback();
+      };
+      supabase.onerror = loadFallback;
+      document.head.appendChild(supabase);
+    })();
+  </script>
 </body>
 </html>
