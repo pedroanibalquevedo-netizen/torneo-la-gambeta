@@ -126,18 +126,20 @@ async function loadCloudData(){
  if(!cloudTournamentId)return;
  cloudBusy=true;
  try{
-  const [tr,tm,mr]=await Promise.all([
+  const [tr,mr,sr,fr]=await Promise.all([
    cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,contact_phone,is_approved').eq('tournament_id',cloudTournamentId).order('name'),
-   Promise.resolve(null),
-   cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',cloudTournamentId).order('round_number')
+   cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',cloudTournamentId).order('round_number'),
+   cloud.from('scorers').select('id,tournament_id,team_id,player_name,goals,photo_data').eq('tournament_id',cloudTournamentId),
+   cloud.from('fair_play').select('id,tournament_id,team_id,yellow_cards,red_cards').eq('tournament_id',cloudTournamentId)
   ]);
-  if(tr.error)throw tr.error;if(mr.error)throw mr.error;
+  if(tr.error)throw tr.error;if(mr.error)throw mr.error;if(sr.error)throw sr.error;if(fr.error)throw fr.error;
   const ids=(tr.data||[]).map(t=>t.id);
   let players=[];
   if(ids.length){const pr=await cloud.from('players').select('id,first_name,last_name,team_id').in('team_id',ids);if(pr.error)throw pr.error;players=pr.data||[];}
   db.teams=(tr.data||[]).filter(t=>t.is_approved!==false).map(t=>({id:t.id,name:t.name,logo:t.logo_url||t.crest_url||'',delegate:t.contact_name||'',players:players.filter(p=>p.team_id===t.id).map(p=>[p.first_name,p.last_name].filter(Boolean).join(' '))}));
   db.matches=(mr.data||[]).map(m=>({id:m.id,round:m.round_number||1,home:m.home_team_id,away:m.away_team_id,date:m.match_date||'',time:m.match_time||'',status:fromStatus(m.status),referee:m.referee_name||'',hg:m.home_score??'',ag:m.away_score??'',note:m.venue||''}));
-  db.scorers=[];db.fair=[];
+  db.scorers=(sr.data||[]).map(s=>({id:s.id,teamId:s.team_id,name:s.player_name,goals:s.goals,photo:s.photo_data||''}));
+  db.fair=(fr.data||[]).map(f=>({id:f.id,teamId:f.team_id,yellow:f.yellow_cards,red:f.red_cards}));
   // La sincronización queda habilitada también cuando el primer torneo se crea
   // después de iniciar sesión (caso de base inicialmente vacía).
   cloudReady=true;
@@ -155,6 +157,10 @@ async function saveCloudData(){
   if(playerRows.length){const r=await cloud.from('players').upsert(playerRows,{onConflict:'id'});if(r.error)throw r.error;}
   const matchRows=db.matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:m.date||null,match_time:m.time||null,venue:m.note||null,round_number:m.round||1,home_score:m.status==='jugado'?Number(m.hg):null,away_score:m.status==='jugado'?Number(m.ag):null,status:toStatus(m.status),referee_name:m.referee||null}));
   if(matchRows.length){const r=await cloud.from('matches').upsert(matchRows,{onConflict:'id'});if(r.error)throw r.error;}
+  const scorerRows=db.scorers.map(s=>({id:s.id,tournament_id:cloudTournamentId,team_id:s.teamId,player_name:s.name,goals:Number(s.goals)||0,photo_data:s.photo||null}));
+  if(scorerRows.length){const r=await cloud.from('scorers').upsert(scorerRows,{onConflict:'id'});if(r.error)throw r.error;}
+  const fairRows=db.fair.map(f=>({id:f.id,tournament_id:cloudTournamentId,team_id:f.teamId,yellow_cards:Number(f.yellow)||0,red_cards:Number(f.red)||0}));
+  if(fairRows.length){const r=await cloud.from('fair_play').upsert(fairRows,{onConflict:'id'});if(r.error)throw r.error;}
  }catch(err){cloudError(err,'guardado');}
 }
 save= function(){localStorage.setItem(KEY,JSON.stringify(db));render();saveCloudData();};
