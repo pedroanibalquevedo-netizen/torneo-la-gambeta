@@ -280,7 +280,10 @@ async function startCloudApp(){
   // Primero identificar al usuario: las políticas RLS permiten al organizador
   // ver torneos privados, por eso consultar torneos antes del perfil deja el selector vacío.
   const {data:{session}}=await cloud.auth.getSession();
-  if(session)await applyCloudUser(session.user);
+  if(session){
+   try{await applyCloudUser(session.user);}
+   catch(authErr){db.session=null;console.info('[La Gambeta] Sesión sin permisos de organizador; se continúa en modo público.');}
+  }
   const t=await cloud.from('tournaments').select('id,name,is_published').order('name');
   if(t.error)throw t.error;
   cloudTournaments=t.data||[];
