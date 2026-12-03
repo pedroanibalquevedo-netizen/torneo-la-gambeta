@@ -192,7 +192,7 @@ async function applyCloudUser(user){
  }
  nav();
 }
-$('#login-open').onclick=()=>{$('#login-title').textContent='Ingresar';$('#setup-note').classList.add('hidden');$('#login-user').type='email';$('#login-user').placeholder='Tu correo electrónico';$('#login-user').previousElementSibling&&( $('#login-user').previousElementSibling.textContent='Correo electrónico');$('#login-submit').textContent='Ingresar';$('#login-dialog').showModal();};
+$('#login-open').onclick=()=>{$('#login-title').textContent='Ingresar';$('#setup-note').classList.add('hidden');$('#login-user').type='email';$('#login-user').placeholder='Tu correo electrónico';$('#login-submit').textContent='Ingresar';$('#login-dialog').showModal();};
 $('#login-form').onsubmit=async e=>{
  e.preventDefault();
  const email=$('#login-user').value.trim(),password=$('#login-pass').value;
