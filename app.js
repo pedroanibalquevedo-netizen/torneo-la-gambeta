@@ -155,16 +155,22 @@ save= function(){localStorage.setItem(KEY,JSON.stringify(db));render();saveCloud
 async function startCloudApp(){
  try{
   installTournamentPicker();
+  // Primero identificar al usuario: las políticas RLS permiten al organizador
+  // ver torneos privados, por eso consultar torneos antes del perfil deja el selector vacío.
+  const {data:{session}}=await cloud.auth.getSession();
+  if(session)await applyCloudUser(session.user);
   const t=await cloud.from('tournaments').select('id,name,is_published').order('name');
   if(t.error)throw t.error;
   cloudTournaments=t.data||[];
   const picker=$('#tournament-select');
   if(picker){picker.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');}
-  if(!cloudTournaments.length){toast('No hay campeonatos visibles en Supabase');return;}
+  if(!cloudTournaments.length){
+   if(isAdmin())toast('Todavía no hay campeonatos. Usá + Torneo para crear el primero.');
+   else toast('No hay campeonatos publicados o visibles para esta cuenta.');
+   return;
+  }
   cloudTournamentId=cloudTournaments[0].id;
   if(picker)picker.value=cloudTournamentId;
-  const {data:{session}}=await cloud.auth.getSession();
-  if(session)await applyCloudUser(session.user);
   await loadCloudData();
   cloudReady=true;
  }catch(err){cloudError(err,'inicio');}
