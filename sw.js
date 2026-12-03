@@ -1,4 +1,4 @@
-const CACHE='gambeta-v25';
+const CACHE='gambeta-v26';
 const FILES=['./','index.html','styles.css','app.js','manifest.json','assets/logo.webp'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
