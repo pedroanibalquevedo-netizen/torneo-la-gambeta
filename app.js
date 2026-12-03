@@ -1,10 +1,10 @@
 const KEY='gambeta_data_v1';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
-const blank=()=>({admin:null,delegates:[],teams:[],matches:[],scorers:[],fair:[],matchCards:[],rounds:1,season:'Torneo La Gambeta',session:null});
+const blank=()=>({admin:null,delegates:[],teams:[],matches:[],scorers:[],fair:[],matchCards:[],sanctions:[],rounds:1,season:'Torneo La Gambeta',session:null});
 const storedDb=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(err){console.warn('[La Gambeta] Datos locales antiguos dañados; se inicia con una base limpia.',err);return null;}})();
 let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null, keepEditOpen=false, matchCardsMatch=null;
-for(const key of ['delegates','teams','matches','scorers','fair','matchCards'])if(!Array.isArray(db[key]))db[key]=[];
+for(const key of ['delegates','teams','matches','scorers','fair','matchCards','sanctions'])if(!Array.isArray(db[key]))db[key]=[];
 if(!Number.isFinite(Number(db.rounds)))db.rounds=1;
 db.session=null; // La sesión válida siempre se recupera desde Supabase.
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render();}
@@ -28,6 +28,7 @@ function render(){
  if(view==='tabla') c.innerHTML=tableView();
  if(view==='goleadores') c.innerHTML=scorersView();
  if(view==='fairplay') c.innerHTML=fairView();
+ if(view==='sanciones') c.innerHTML=sanctionsView();
 }
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
@@ -60,6 +61,38 @@ function scorersView(){
  let list=[...db.scorers].filter(s=>isAdmin()||db.session?.role!=='delegate'||s.teamId===db.session.teamId).sort((a,b)=>b.goals-a.goals);
  return `${sectionHead('Tabla de goleadores','Ranking de jugadores y goles',adminBtn('+ Cargar goleador','add-scorer'))}${list.map((s,i)=>`<div class="panel player-row"><span class="rank">${i+1}</span>${s.photo?`<img class="avatar" src="${s.photo}">`:'<span class="avatar" style="display:grid;place-items:center">⚽</span>'}<div class="player-main"><b>${esc(s.name)}</b><small>${esc(teamName(s.teamId))}</small></div><span class="goals">${s.goals}</span>${isAdmin()?`<button class="btn btn-ghost btn-small" data-act="edit-scorer" data-id="${s.id}">Editar</button>`:''}</div>`).join('')||'<div class="empty"><b>Sin goleadores cargados</b>El organizador podrá registrar jugadores y sus goles.</div>'}`;
 }
+
+function sanctionsView(){
+ const rows=(db.sanctions||[]).filter(s=>db.session?.role!=='delegate'||s.teamId===db.session.teamId);
+ const active=rows.filter(s=>s.servedDates<s.totalDates),done=rows.filter(s=>s.servedDates>=s.totalDates);
+ const card=s=>'<div class="panel"><div class="player-row"><div class="player-main"><b>'+esc(s.playerName)+'</b><small>'+esc(teamName(s.teamId))+' · '+esc(s.reason||'Sin motivo indicado')+'</small></div><span class="badge">'+Math.min(s.servedDates,s.totalDates)+'/'+s.totalDates+' fechas</span></div><p class="muted">'+(s.servedDates>=s.totalDates?'Suspensión cumplida':'Pendientes: '+(s.totalDates-s.servedDates)+' fecha(s)')+'</p>'+(isAdmin()?'<div class="actions">'+(s.servedDates<s.totalDates?'<button class="btn btn-gold btn-small" data-sanction-serve="'+s.id+'">+ Cumplió una fecha</button>':'')+'<button class="btn btn-danger btn-small" data-sanction-delete="'+s.id+'">Eliminar</button></div>':'')+'</div>';
+ return sectionHead('Sanciones y suspensiones','Control de fechas impuestas y cumplidas',adminBtn('+ Cargar sanción','add-sanction'))+'<div class="panel"><h3>En curso ('+active.length+')</h3>'+(active.map(card).join('')||'<p class="muted">No hay suspensiones pendientes.</p>')+'</div><div class="panel"><h3>Cumplidas ('+done.length+')</h3>'+(done.map(card).join('')||'<p class="muted">Todavía no hay sanciones cumplidas.</p>')+'</div>';
+}
+function sanctionForm(){
+ const opts=db.teams.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
+ openEdit('Nueva sanción','<div class="field"><label>Equipo<select id="f-sanction-team" required>'+opts+'</select></label></div><div class="field"><label>Jugador<input id="f-sanction-player" required placeholder="Nombre y apellido"></label></div><div class="field"><label>Motivo<input id="f-sanction-reason" placeholder="Ej. acumulación de tarjetas, expulsión..."></label></div><div class="field"><label>Fechas de suspensión<input id="f-sanction-dates" type="number" min="1" max="30" value="1" required></label></div>',async()=>{
+ const teamId=$('#f-sanction-team').value,playerName=$('#f-sanction-player').value.trim(),reason=$('#f-sanction-reason').value.trim(),totalDates=Number($('#f-sanction-dates').value);
+ if(!playerName||!teamId||!Number.isInteger(totalDates)||totalDates<1||totalDates>30)throw Error('Completá jugador, equipo y cantidad de fechas');
+ if(!cloudReady||!cloudTournamentId)throw Error('Esperá a que sincronice el campeonato e intentá nuevamente');
+ const row={id:crypto.randomUUID(),tournament_id:cloudTournamentId,team_id:teamId,player_name:playerName,reason:reason||null,total_dates:totalDates,served_dates:0};
+ const result=await cloud.from('disciplinary_sanctions').insert(row);if(result.error)throw result.error;
+ db.sanctions.push({id:row.id,teamId,playerName,reason,totalDates,servedDates:0});
+ });
+}
+async function serveSanction(id){
+ const s=db.sanctions.find(x=>x.id===id);if(!s||s.servedDates>=s.totalDates)return;
+ if(!confirm('¿Confirmás que '+s.playerName+' cumplió una fecha de suspensión?'))return;
+ const next=s.servedDates+1,result=await cloud.from('disciplinary_sanctions').update({served_dates:next}).eq('id',id).eq('tournament_id',cloudTournamentId);
+ if(result.error){toast('No se pudo actualizar: '+result.error.message);return;}
+ s.servedDates=next;localStorage.setItem(KEY,JSON.stringify(db));render();toast('Fecha cumplida registrada');
+}
+async function deleteSanction(id){
+ const s=db.sanctions.find(x=>x.id===id);if(!s||!confirm('¿Eliminar la sanción de '+s.playerName+'?'))return;
+ const result=await cloud.from('disciplinary_sanctions').delete().eq('id',id).eq('tournament_id',cloudTournamentId);
+ if(result.error){toast('No se pudo eliminar: '+result.error.message);return;}
+ db.sanctions=db.sanctions.filter(x=>x.id!==id);localStorage.setItem(KEY,JSON.stringify(db));render();toast('Sanción eliminada');
+}
+
 function fairView(){
  let visibleTeams=db.teams.filter(t=>db.session?.role!=='delegate'||t.id===db.session.teamId);
  let rows=visibleTeams.map(t=>{
@@ -152,10 +185,10 @@ function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
  if(a==='generate')generateFixture(b);if(a==='add-match')matchForm();if(a==='edit-match')matchForm(db.matches.find(m=>m.id===id));
  if(a==='match-cards')matchCardsForm(db.matches.find(m=>m.id===id));
  if(a==='add-scorer')scorerForm();if(a==='edit-scorer')scorerForm(db.scorers.find(s=>s.id===id));
- if(a==='add-fair')fairForm();if(a==='delegates')delegateForm();
+ if(a==='add-fair')fairForm();if(a==='add-sanction')sanctionForm();if(a==='delegates')delegateForm();
 }
 $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render();}});
-document.addEventListener('click',e=>{let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
+document.addEventListener('click',e=>{let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
 // El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
@@ -198,14 +231,15 @@ async function loadCloudData(){
  if(!cloudTournamentId)return;
  cloudBusy=true;
  try{
-  const [tr,mr,sr,fr,cr]=await Promise.all([
+  const [tr,mr,sr,fr,cr,dr]=await Promise.all([
    cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,contact_phone,is_approved').eq('tournament_id',cloudTournamentId).order('name'),
    cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',cloudTournamentId).order('round_number'),
    cloud.from('scorers').select('id,tournament_id,team_id,player_name,goals,photo_data').eq('tournament_id',cloudTournamentId),
    cloud.from('fair_play').select('id,tournament_id,team_id,yellow_cards,red_cards').eq('tournament_id',cloudTournamentId),
-   cloud.from('match_cards').select('id,tournament_id,match_id,team_id,player_name,card_type').eq('tournament_id',cloudTournamentId)
+   cloud.from('match_cards').select('id,tournament_id,match_id,team_id,player_name,card_type').eq('tournament_id',cloudTournamentId),
+   cloud.from('disciplinary_sanctions').select('id,tournament_id,team_id,player_name,reason,total_dates,served_dates').eq('tournament_id',cloudTournamentId)
   ]);
-  if(tr.error)throw tr.error;if(mr.error)throw mr.error;if(sr.error)throw sr.error;if(fr.error)throw fr.error;if(cr.error)throw cr.error;
+  if(tr.error)throw tr.error;if(mr.error)throw mr.error;if(sr.error)throw sr.error;if(fr.error)throw fr.error;if(cr.error)throw cr.error;if(dr.error)throw dr.error;
   const ids=(tr.data||[]).map(t=>t.id);
   let players=[];
   if(ids.length){const pr=await cloud.from('players').select('id,first_name,last_name,team_id').in('team_id',ids);if(pr.error)throw pr.error;players=pr.data||[];}
@@ -214,6 +248,7 @@ async function loadCloudData(){
   db.scorers=(sr.data||[]).map(s=>({id:s.id,teamId:s.team_id,name:s.player_name,goals:s.goals,photo:s.photo_data||''}));
   db.fair=(fr.data||[]).map(f=>({id:f.id,teamId:f.team_id,yellow:f.yellow_cards,red:f.red_cards}));
   db.matchCards=(cr.data||[]).map(c=>({id:c.id,matchId:c.match_id,teamId:c.team_id,playerName:c.player_name,cardType:c.card_type}));
+  db.sanctions=(dr.data||[]).map(s=>({id:s.id,teamId:s.team_id,playerName:s.player_name,reason:s.reason||'',totalDates:Number(s.total_dates)||1,servedDates:Number(s.served_dates)||0}));
   // La sincronización queda habilitada también cuando el primer torneo se crea
   // después de iniciar sesión (caso de base inicialmente vacía).
   cloudReady=true;
