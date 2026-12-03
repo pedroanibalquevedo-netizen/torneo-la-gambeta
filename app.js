@@ -129,9 +129,6 @@ async function saveCloudData(){
  if(!cloudReady||cloudBusy||!cloudTournamentId||!isAdmin())return;
  try{
   const teamRows=db.teams.map(t=>({id:t.id,tournament_id:cloudTournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
-  const currentTeams=await cloud.from('teams').select('id').eq('tournament_id',cloudTournamentId);if(currentTeams.error)throw currentTeams.error;
-  const keepTeamIds=teamRows.map(t=>t.id);
-  for(const row of (currentTeams.data||[])){if(!keepTeamIds.includes(row.id)){const d=await cloud.from('teams').delete().eq('id',row.id);if(d.error)throw d.error;}}
   if(teamRows.length){const r=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});if(r.error)throw r.error;}
   const playerRows=[];
   for(const t of db.teams){for(const name of (t.players||[])){const bits=String(name).trim().split(/\s+/);if(!bits[0])continue;playerRows.push({id:stableUuid(t.id+'|'+name.toLowerCase()),team_id:t.id,first_name:bits.shift(),last_name:bits.join(' ')});}}
