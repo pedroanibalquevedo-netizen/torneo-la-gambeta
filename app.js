@@ -83,16 +83,31 @@ async function generateFixture(button){
  if(!confirm('Se generará el fixture todos contra todos para este campeonato. ¿Continuar?'))return;
  if(button)button.disabled=true;
  try{
-  const result=await cloud.rpc('generate_round_robin_fixture',{p_tournament_id:cloudTournamentId});
-  if(result.error)throw result.error;
+  let rotation=db.teams.map(t=>t.id);
+  if(rotation.length%2)rotation.push(null);
+  const teamCount=rotation.length;
+  let matches=[];
+  for(let round=0;round<teamCount-1;round++){
+   for(let i=0;i<teamCount/2;i++){
+    const a=rotation[i],b=rotation[teamCount-1-i];
+    if(a&&b)matches.push({id:crypto.randomUUID(),round:round+1,home:round%2?b:a,away:round%2?a:b,date:'',time:'',status:'programado',hg:'',ag:'',note:'',referee:''});
+   }
+   rotation=[rotation[0],rotation[teamCount-1],...rotation.slice(1,teamCount-1)];
+  }
+  if(Number(db.rounds)===2){
+   const first=[...matches];
+   matches.push(...first.map(m=>({...m,id:crypto.randomUUID(),round:m.round+teamCount-1,home:m.away,away:m.home})));
+  }
+  const rows=matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:null,match_time:null,venue:null,round_number:m.round,home_score:null,away_score:null,status:'scheduled',referee_name:null}));
+  const saved=await cloud.from('matches').upsert(rows,{onConflict:'id'});
+  if(saved.error)throw saved.error;
   await loadCloudData();
   view='fixture';
   render();
-  const count=Number(result.data);
-  toast(Number.isFinite(count)&&count>0?('Fixture generado: '+count+' partidos'):'Fixture generado correctamente');
+  toast('Fixture guardado correctamente: '+matches.length+' partidos');
  }catch(err){
   console.error('[La Gambeta / fixture]',err);
-  toast('No se pudo generar el fixture: '+(err?.message||'revisá la configuración'));
+  toast('No se pudo guardar el fixture: '+(err?.message||'revisá la configuración'));
  }finally{
   if(button)button.disabled=false;
  }
