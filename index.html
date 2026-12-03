@@ -73,20 +73,37 @@
   <div id="toast" class="toast"></div>
   <script>
     (function () {
+      var appStarted = false;
+      function showBootError(message) {
+        var box = document.createElement('p');
+        box.textContent = message;
+        box.style.cssText = 'position:fixed;z-index:99999;left:12px;right:12px;bottom:12px;padding:14px;background:#421b18;color:#fff;border:1px solid #ff8c80;border-radius:8px;font:14px/1.4 sans-serif';
+        document.body.appendChild(box);
+      }
       function loadApp() {
+        if (appStarted) return;
+        appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=8';
+        app.src = 'app.js?v=9';
+        app.onerror = function () {
+          showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
+        };
         document.body.appendChild(app);
       }
       function loadFallback() {
         var fallback = document.createElement('script');
-        fallback.src = 'https://unpkg.com/@supabase/supabase-js@2';
-        fallback.onload = loadApp;
-        fallback.onerror = loadApp;
+        fallback.src = 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js';
+        fallback.onload = function () {
+          if (window.supabase && window.supabase.createClient) loadApp();
+          else showBootError('El servicio de acceso no se pudo iniciar. El navegador no pudo cargar Supabase.');
+        };
+        fallback.onerror = function () {
+          showBootError('No se pudo conectar con el servicio de acceso. Revisá la conexión a internet.');
+        };
         document.head.appendChild(fallback);
       }
       var supabase = document.createElement('script');
-      supabase.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      supabase.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
       supabase.onload = function () {
         if (window.supabase && window.supabase.createClient) loadApp();
         else loadFallback();
