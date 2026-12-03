@@ -42,6 +42,7 @@
         <button class="tab" data-view="equipos">Equipos</button>
         <button class="tab" data-view="fixture">Fixture</button>
         <button class="tab" data-view="tabla">Posiciones</button>
+        <button class="tab" data-view="valla">Valla menos vencida</button>
         <button class="tab" data-view="goleadores">Goleadores</button>
         <button class="tab" data-view="fairplay">Fair Play</button>
         <button class="tab" data-view="sanciones">Sanciones</button>
@@ -85,7 +86,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=27';
+        app.src = 'app.js?v=29';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
