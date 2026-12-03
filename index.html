@@ -60,7 +60,7 @@
       <label>Contraseña<input id="login-pass" required type="password" autocomplete="current-password" placeholder="Tu contraseña"></label>
       <button class="btn btn-gold full" type="submit" id="login-submit">Ingresar</button>
       <p id="login-error" class="error"></p>
-      <small class="muted">Prototipo inicial: los datos se guardan solamente en este navegador.</small>
+      <small class="muted">Acceso seguro para organizadores y delegados.</small>
     </form>
   </dialog>
   <dialog id="edit-dialog" class="dialog">
@@ -84,7 +84,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=11';
+        app.src = 'app.js?v=12';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
