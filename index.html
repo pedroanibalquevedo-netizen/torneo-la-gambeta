@@ -56,7 +56,7 @@
       <p class="eyebrow">ACCESO AL SISTEMA</p>
       <h2 id="login-title">Ingresar</h2>
       <div id="setup-note" class="notice hidden">Primera vez: creá el usuario y la contraseña del organizador.</div>
-      <label>Usuario<input id="login-user" required autocomplete="username" placeholder="Tu usuario"></label>
+      <label id="login-user-label">Correo electrónico<input id="login-user" type="email" inputmode="email" required autocomplete="username" placeholder="Tu correo electrónico"></label>
       <label>Contraseña<input id="login-pass" required type="password" autocomplete="current-password" placeholder="Tu contraseña"></label>
       <button class="btn btn-gold full" type="submit" id="login-submit">Ingresar</button>
       <p id="login-error" class="error"></p>
@@ -84,7 +84,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=9';
+        app.src = 'app.js?v=10';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
