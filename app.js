@@ -2,7 +2,11 @@ const KEY='gambeta_data_v1';
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const blank=()=>({admin:null,delegates:[],teams:[],matches:[],scorers:[],fair:[],rounds:1,season:'Torneo La Gambeta',session:null});
-let db=JSON.parse(localStorage.getItem(KEY)||'null')||blank(), view='inicio', editAction=null;
+const storedDb=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(err){console.warn('[La Gambeta] Datos locales antiguos dañados; se inicia con una base limpia.',err);return null;}})();
+let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null;
+for(const key of ['delegates','teams','matches','scorers','fair'])if(!Array.isArray(db[key]))db[key]=[];
+if(!Number.isFinite(Number(db.rounds)))db.rounds=1;
+db.session=null; // La sesión válida siempre se recupera desde Supabase.
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render();}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300);}
@@ -80,8 +84,7 @@ function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
 }
 $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render();}});
 document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
-$('#login-open').onclick=()=>{let setup=!db.admin;$('#login-title').textContent=setup?'Crear organizador':'Ingresar';$('#setup-note').classList.toggle('hidden',!setup);$('#login-submit').textContent=setup?'Crear cuenta':'Ingresar';$('#login-dialog').showModal();};
-$('#login-form').onsubmit=e=>{e.preventDefault();let user=$('#login-user').value.trim(),pass=$('#login-pass').value;if(!db.admin){db.admin={user,pass};db.session={role:'admin'};save();$('#login-dialog').close();toast('Organizador creado');return;}if(db.admin.user===user&&db.admin.pass===pass){db.session={role:'admin'};save();$('#login-dialog').close();toast('Bienvenido, organizador');return;}let d=db.delegates.find(x=>x.user===user&&x.pass===pass);if(d){db.session={role:'delegate',teamId:d.teamId};save();$('#login-dialog').close();toast('Acceso de delegado');return;}$('#login-error').textContent='Usuario o contraseña incorrectos.';};
+// El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();$('#edit-dialog').close();toast('Cambios guardados');}catch(err){toast(err.message||'No se pudo guardar');}};
 render();
