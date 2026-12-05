@@ -45,7 +45,7 @@ function home(){
 
 function refereesHome(){
  const cards=(db.referees||[]).map(r=>`<article class="referee-card">
-  <img src="${r.photo}" alt="Foto de ${esc(r.name)}">
+  <img src="${r.photo}" alt="Foto de ${esc(r.name)}" style="display:block;width:100%;max-width:100%;height:180px;max-height:180px;object-fit:cover;object-position:center;border-radius:8px;background:#222;">
   <div class="referee-card-name">${esc(r.name)}</div>
   ${isAdmin()?'<div class="referee-card-actions"><button class="btn btn-ghost btn-small" data-act="edit-referee" data-id="'+r.id+'">Editar</button><button class="btn btn-danger btn-small" data-act="delete-referee" data-id="'+r.id+'">Eliminar</button></div>':''}
  </article>`).join('');
