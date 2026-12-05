@@ -287,7 +287,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigat
 const SB_URL='https://yhhdcqiqhpyqyknmribf.supabase.co';
 const SB_KEY='sb_publishable__tLIKlewti_fWCezGXIP0A_u1vb5TJV';
 const cloud=window.supabase?.createClient ? window.supabase.createClient(SB_URL,SB_KEY) : null;
-let cloudReady=false, cloudBusy=false, cloudSavePending=false, cloudSaveRunning=false, cloudLoadToken=0, cloudTournamentId=null, cloudTournaments=[];
+let cloudReady=false, cloudBusy=false, cloudSavePending=false, cloudSaveRunning=false, cloudLoadToken=0, cloudTournamentId=null, cloudLoadedTournamentId=null, cloudTournaments=[];
 function cloudError(err,where){console.error('[La Gambeta / Supabase]',where,err);toast('No se pudo sincronizar: '+(err?.message||'revisá la conexión'));}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function retryableCloudError(err){
@@ -333,16 +333,22 @@ async function loadCloudData(){
  const loadingTournamentId=cloudTournamentId;
  cloudBusy=true;
  cloudReady=false;
+ // Nunca mostrar datos de otro campeonato mientras se consulta el seleccionado.
+ if(cloudLoadedTournamentId!==loadingTournamentId){
+  cloudLoadedTournamentId=loadingTournamentId;
+  db.teams=[];db.matches=[];db.scorers=[];db.fair=[];db.matchCards=[];db.sanctions=[];
+  render();
+ }
  try{
-  // Equipos y partidos son datos centrales: se cargan primero y no dependen
-  // de que las tablas auxiliares (jugadores, tarjetas, sanciones, árbitros)
-  // estén disponibles o tengan permisos de lectura.
-  const [tr,mr]=await Promise.all([
+  // Consultar equipos y fixture de forma independiente: un error en partidos
+  // no debe ocultar los equipos que sí llegaron correctamente.
+  const [teamResult,matchResult]=await Promise.allSettled([
    cloudRequest(()=>cloud.from('teams').select('id,tournament_id,name,logo_url,crest_url,contact_name,is_approved').eq('tournament_id',loadingTournamentId).order('name'),'los equipos'),
    cloudRequest(()=>cloud.from('matches').select('id,tournament_id,home_team_id,away_team_id,match_date,match_time,venue,round_number,home_score,away_score,referee_name,status').eq('tournament_id',loadingTournamentId).order('round_number'),'el fixture')
   ]);
   if(loadToken!==cloudLoadToken||loadingTournamentId!==cloudTournamentId)return;
-
+  if(teamResult.status!=='fulfilled')throw new Error('No se pudieron cargar los equipos: '+(teamResult.reason?.message||'error de conexión'));
+  const tr=teamResult.value;
   const ids=(tr.data||[]).map(t=>t.id);
   let players=[];
   if(ids.length){
@@ -352,7 +358,13 @@ async function loadCloudData(){
   // No filtrar por is_approved: los equipos los administra directamente
   // el organizador y el estado de aprobación no forma parte del flujo.
   db.teams=(tr.data||[]).map(t=>({id:t.id,name:t.name,logo:t.logo_url||t.crest_url||'',delegate:t.contact_name||'',players:players.filter(p=>p.team_id===t.id).map(p=>[p.first_name,p.last_name].filter(Boolean).join(' '))}));
-  db.matches=(mr.data||[]).map(m=>({id:m.id,round:m.round_number||1,home:m.home_team_id,away:m.away_team_id,date:m.match_date||'',time:m.match_time||'',status:fromStatus(m.status),referee:m.referee_name||'',hg:m.home_score??'',ag:m.away_score??'',note:m.venue||''}));
+  if(matchResult.status==='fulfilled'){
+   db.matches=(matchResult.value.data||[]).map(m=>({id:m.id,round:m.round_number||1,home:m.home_team_id,away:m.away_team_id,date:m.match_date||'',time:m.match_time||'',status:fromStatus(m.status),referee:m.referee_name||'',hg:m.home_score??'',ag:m.away_score??'',note:m.venue||''}));
+  }else{
+   db.matches=[];
+   render();
+   throw new Error('Los equipos se cargaron, pero no se pudo cargar el fixture: '+(matchResult.reason?.message||'error de conexión'));
+  }
   cloudReady=true;
   render();
 
