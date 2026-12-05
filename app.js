@@ -10,7 +10,7 @@ db.session=null; // La sesión válida siempre se recupera desde Supabase.
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render();}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300);}
-function isAdmin(){return db.session?.role==='admin'}
+function isAdmin(){return ['admin','owner'].includes(db.session?.role)}
 function myTeam(){return db.teams.find(t=>t.id===db.session?.teamId)}
 function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
@@ -45,9 +45,9 @@ function home(){
 
 function refereesHome(){
  const cards=(db.referees||[]).map(r=>`<article class="referee-card">
-  <img src="${r.photo}" alt="Foto de ${esc(r.name)}" style="display:block;width:100%;max-width:100%;height:180px;max-height:180px;object-fit:cover;object-position:center;border-radius:8px;background:#222;">
+  <a class="referee-photo-link" href="${r.photo}" target="_blank" rel="noopener" aria-label="Abrir foto de ${esc(r.name)}"><img src="${r.photo}" alt="Foto de ${esc(r.name)}"></a>
   <div class="referee-card-name">${esc(r.name)}</div>
-  ${isAdmin()?'<div class="referee-card-actions"><button class="btn btn-ghost btn-small" data-act="edit-referee" data-id="'+r.id+'">Editar</button><button class="btn btn-danger btn-small" data-act="delete-referee" data-id="'+r.id+'">Eliminar</button></div>':''}
+  ${isAdmin()?'<div class="referee-card-actions"><button class="btn btn-ghost btn-small" data-act="edit-referee" data-id="'+r.id+'">Editar</button><button class="btn btn-danger btn-small" data-act="delete-referee" data-id="'+r.id+'">Quitar</button></div>':''}
  </article>`).join('');
  return `<section class="referees-section">
   <div class="section-head"><div><h2>NUESTROS ÁRBITROS</h2><p>Conocé a quienes imparten justicia en la cancha</p></div>${adminBtn('+ Agregar árbitro','add-referee')}</div>
