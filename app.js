@@ -351,7 +351,7 @@ async function loadCloudData(){
   if(optionalData[4])db.referees=optionalData[4].map(r=>({id:r.id,name:r.full_name,photo:r.photo_data||''}));
   localStorage.setItem(KEY,JSON.stringify(db));
   render();
- }catch(err){cloudReady=false;cloudError(err,'lectura');}
+ }catch(err){if(loadToken===cloudLoadToken){cloudReady=false;cloudError(err,'lectura');}}
  finally{
   if(loadToken===cloudLoadToken){
    cloudBusy=false;
@@ -372,7 +372,7 @@ async function saveCloudData(){
    const teamRows=db.teams.map(t=>({id:t.id,tournament_id:tournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
    if(teamRows.length){const r=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});if(r.error)throw r.error;}
    const playerRows=[];
-   for(const t of db.teams){for(const name of (t.players||[])){const bits=String(name).trim().split(/\\s+/);if(!bits[0])continue;playerRows.push({id:stableUuid(t.id+'|'+name.toLowerCase()),team_id:t.id,first_name:bits.shift(),last_name:bits.join(' ')});}}
+   for(const t of db.teams){for(const name of (t.players||[])){const bits=String(name).trim().split(/\s+/);if(!bits[0])continue;playerRows.push({id:stableUuid(t.id+'|'+name.toLowerCase()),team_id:t.id,first_name:bits.shift(),last_name:bits.join(' ')});}}
    if(playerRows.length){const r=await cloud.from('players').upsert(playerRows,{onConflict:'id'});if(r.error)throw r.error;}
    const matchRows=db.matches.map(m=>({id:m.id,tournament_id:tournamentId,home_team_id:m.home,away_team_id:m.away,match_date:m.date||null,match_time:m.time||null,venue:m.note||null,round_number:m.round||1,home_score:m.status==='jugado'?Number(m.hg):null,away_score:m.status==='jugado'?Number(m.ag):null,status:toStatus(m.status),referee_name:m.referee||null}));
    if(matchRows.length){const r=await cloud.from('matches').upsert(matchRows,{onConflict:'id'});if(r.error)throw r.error;}
