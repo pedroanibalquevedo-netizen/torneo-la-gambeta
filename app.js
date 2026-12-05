@@ -201,12 +201,25 @@ function delegateForm(){openEdit('Crear acceso delegado',`<div class="field"><la
 async function generateFixture(button){
  if(!isAdmin()){toast('Solo el organizador puede generar el fixture');return;}
  if(!cloudReady||!cloudTournamentId){toast('Esperá a que cargue el campeonato e intentá nuevamente');return;}
-  if(db.teams.length<2){toast('Necesitás cargar al menos 2 equipos');return;}
  if(db.matches.length){toast('Este campeonato ya tiene partidos. No se generará otro fixture encima del existente.');return;}
  if(!confirm('Se generará el fixture todos contra todos para este campeonato. ¿Continuar?'))return;
  if(button)button.disabled=true;
  try{
-  let rotation=db.teams.map(t=>t.id);
+  // No confiar en el contador local: confirmar en Supabase los equipos
+  // del campeonato seleccionado y generar los partidos con esos IDs reales.
+  const teamRows=db.teams.map(t=>({id:t.id,tournament_id:cloudTournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
+  if(teamRows.length<2)throw new Error('La pantalla tiene menos de dos equipos cargados. Volvé a la pestaña Equipos.');
+  const teamsSaved=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});
+  if(teamsSaved.error)throw new Error('No se pudieron guardar los equipos: '+teamsSaved.error.message);
+  const verified=await cloud.from('teams').select('id,name').eq('tournament_id',cloudTournamentId).order('name');
+  if(verified.error)throw new Error('No se pudieron verificar los equipos guardados: '+verified.error.message);
+  const serverTeams=verified.data||[];
+  if(serverTeams.length<2)throw new Error('Supabase solo encuentra '+serverTeams.length+' equipo(s) en este campeonato. No se creó el fixture. Volvé a Equipos y comprobá que los dos estén guardados en el campeonato seleccionado.');
+  const serverIds=new Set(serverTeams.map(t=>t.id));
+  const localIds=new Set(db.teams.map(t=>t.id));
+  if(serverTeams.some(t=>!localIds.has(t.id)))throw new Error('Los equipos del servidor no coinciden con los que muestra esta pantalla. Recargá la página y volvé a comprobar la pestaña Equipos.');
+  // La generación usa únicamente los IDs confirmados por la base de datos.
+  let rotation=serverTeams.map(t=>t.id);
   if(rotation.length%2)rotation.push(null);
   const teamCount=rotation.length;
   let matches=[];
@@ -221,21 +234,17 @@ async function generateFixture(button){
    const first=[...matches];
    matches.push(...first.map(m=>({...m,id:crypto.randomUUID(),round:m.round+teamCount-1,home:m.away,away:m.home})));
   }
-   // Confirmar que los equipos estén en la base antes de insertar partidos (evita fallos por claves foráneas).
-   const teamRows=db.teams.map(t=>({id:t.id,tournament_id:cloudTournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
-   const teamsSaved=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});
-   if(teamsSaved.error)throw new Error('No se pudieron confirmar los equipos antes de crear el fixture: '+teamsSaved.error.message);
-   const rows=matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:null,match_time:null,venue:null,round_number:m.round,home_score:null,away_score:null,status:'scheduled',referee_name:null}));
-  const saved=await cloud.from('matches').upsert(rows,{onConflict:'id'});
-  if(saved.error)throw saved.error;
-   await loadCloudData();
-   if(!cloudReady)throw new Error('Los partidos se enviaron, pero no se pudieron volver a cargar. Actualizá la página antes de intentar generar otro fixture.');
+  const rows=matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:null,match_time:null,venue:null,round_number:m.round,home_score:null,away_score:null,status:'scheduled',referee_name:null}));
+  const saved=await cloud.from('matches').insert(rows);
+  if(saved.error)throw new Error('Los equipos están confirmados, pero Supabase rechazó el fixture: '+saved.error.message);
+  await loadCloudData();
+  if(!cloudReady)throw new Error('El fixture se guardó, pero no se pudo actualizar la pantalla. Recargá para verificarlo antes de volver a generarlo.');
   view='fixture';
   render();
   toast('Fixture guardado correctamente: '+matches.length+' partidos');
  }catch(err){
   console.error('[La Gambeta / fixture]',err);
-   toast(err?.message||'No se pudo guardar el fixture. Revisá la conexión e intentá nuevamente.');
+  toast(err?.message||'No se pudo guardar el fixture. Revisá la conexión e intentá nuevamente.');
  }finally{
   if(button)button.disabled=false;
  }
