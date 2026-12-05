@@ -201,7 +201,7 @@ function delegateForm(){openEdit('Crear acceso delegado',`<div class="field"><la
 async function generateFixture(button){
  if(!isAdmin()){toast('Solo el organizador puede generar el fixture');return;}
  if(!cloudReady||!cloudTournamentId){toast('Esperá a que cargue el campeonato e intentá nuevamente');return;}
- if(db.teams.length<2){toast('Necesitás al menos 2 equipos aprobados');return;}
+  if(db.teams.length<2){toast('Necesitás cargar al menos 2 equipos');return;}
  if(db.matches.length){toast('Este campeonato ya tiene partidos. No se generará otro fixture encima del existente.');return;}
  if(!confirm('Se generará el fixture todos contra todos para este campeonato. ¿Continuar?'))return;
  if(button)button.disabled=true;
@@ -221,16 +221,21 @@ async function generateFixture(button){
    const first=[...matches];
    matches.push(...first.map(m=>({...m,id:crypto.randomUUID(),round:m.round+teamCount-1,home:m.away,away:m.home})));
   }
-  const rows=matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:null,match_time:null,venue:null,round_number:m.round,home_score:null,away_score:null,status:'scheduled',referee_name:null}));
+   // Confirmar que los equipos estén en la base antes de insertar partidos (evita fallos por claves foráneas).
+   const teamRows=db.teams.map(t=>({id:t.id,tournament_id:cloudTournamentId,name:t.name,logo_url:t.logo||null,contact_name:t.delegate||null,is_approved:true}));
+   const teamsSaved=await cloud.from('teams').upsert(teamRows,{onConflict:'id'});
+   if(teamsSaved.error)throw new Error('No se pudieron confirmar los equipos antes de crear el fixture: '+teamsSaved.error.message);
+   const rows=matches.map(m=>({id:m.id,tournament_id:cloudTournamentId,home_team_id:m.home,away_team_id:m.away,match_date:null,match_time:null,venue:null,round_number:m.round,home_score:null,away_score:null,status:'scheduled',referee_name:null}));
   const saved=await cloud.from('matches').upsert(rows,{onConflict:'id'});
   if(saved.error)throw saved.error;
-  await loadCloudData();
+   await loadCloudData();
+   if(!cloudReady)throw new Error('Los partidos se enviaron, pero no se pudieron volver a cargar. Actualizá la página antes de intentar generar otro fixture.');
   view='fixture';
   render();
   toast('Fixture guardado correctamente: '+matches.length+' partidos');
  }catch(err){
   console.error('[La Gambeta / fixture]',err);
-  toast('No se pudo guardar el fixture: '+(err?.message||'revisá la configuración'));
+   toast(err?.message||'No se pudo guardar el fixture. Revisá la conexión e intentá nuevamente.');
  }finally{
   if(button)button.disabled=false;
  }
@@ -412,7 +417,8 @@ async function startCloudApp(){
   }
   cloudTournamentId=cloudTournaments[0].id;
   if(picker)picker.value=cloudTournamentId;
-  await loadCloudData();
+   await loadCloudData();
+   if(!cloudReady)throw new Error('Los partidos se enviaron, pero no se pudieron volver a cargar. Actualizá la página antes de intentar generar otro fixture.');
   cloudReady=true;
  }catch(err){cloudError(err,'inicio');}
 }
