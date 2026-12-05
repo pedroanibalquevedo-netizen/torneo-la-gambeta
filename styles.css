@@ -7,7 +7,7 @@
 .referees-section{margin-top:24px}
 .referees-carousel{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--gold) #242424}
 .referee-card{flex:0 0 190px;scroll-snap-align:start;background:var(--panel);border:1px solid #333;border-radius:11px;padding:12px;text-align:center}
-.referee-card>img{display:block;width:100%;max-width:100%;height:180px;max-height:180px;object-fit:cover;object-position:center;border-radius:8px;background:#222;overflow:hidden}
+.referee-card>img,.referee-photo-link img{display:block;width:100%;max-width:100%;height:180px;max-height:180px;object-fit:cover;object-position:center;border-radius:8px;background:#222;overflow:hidden}
 .referee-card-name{font-weight:800;font-size:13px;margin-top:10px;overflow-wrap:anywhere}
 .referee-card-actions{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
-@media(max-width:600px){.referee-card{flex-basis:155px;min-width:0}.referee-card>img{height:155px;max-height:155px}}
+@media(max-width:600px){.referee-card{flex-basis:155px;min-width:0}.referee-card>img,.referee-photo-link img{height:155px;max-height:155px}}
