@@ -418,7 +418,6 @@ async function startCloudApp(){
   cloudTournamentId=cloudTournaments[0].id;
   if(picker)picker.value=cloudTournamentId;
    await loadCloudData();
-   if(!cloudReady)throw new Error('Los partidos se enviaron, pero no se pudieron volver a cargar. Actualizá la página antes de intentar generar otro fixture.');
   cloudReady=true;
  }catch(err){cloudError(err,'inicio');}
 }
