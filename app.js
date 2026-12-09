@@ -33,24 +33,14 @@ function render(){
 }
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
- return sectionHead('Resumen del campeonato','Estado general de Torneo La Gambeta')+
- '<div class="grid">'+
- '<div class="panel"><h3>Próximo partido</h3>'+(next?'<b>'+teamName(next.home)+' vs '+teamName(next.away)+'</b><p class="muted">'+esc(next.date||'Fecha a confirmar')+' · '+esc(next.time||'Horario a confirmar')+'</p>':'<p class="muted">Todavía no hay partidos programados.</p>')+'</div>'+
- '<div class="panel"><h3>Equipos participantes</h3><b style="font:36px Barlow Condensed;color:var(--gold)">'+db.teams.length+'</b><p class="muted">Equipos cargados en el torneo</p></div>'+
- '<div class="panel"><h3>Accesos</h3><p class="muted">Toda la información del campeonato está disponible para consultar sin registrarse. Solo el organizador puede modificarla.</p></div></div>'+
- '<div class="panel"><h3>Bienvenidos</h3><p class="muted">Fixture, resultados, posiciones, goleadores y disciplina. Toda la información oficial del campeonato en un solo lugar.</p>'+(isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':'')+'</div>'+
- refereesHome()+sponsorsHome();
-}
-
-function sponsorsHome(){
- const sponsors=[
-  {name:'La Candela',description:'Complejo deportivo',logo:'sponsors/la-candela.webp',url:'https://www.instagram.com/lacandelacanchasdefutbol/'},
-  {name:'Bella Cucina',description:'Comidas caseras',logo:'sponsors/bella-cucina.webp',url:'https://www.instagram.com/bellacucinaok/'},
-  {name:'Árbitros en Movimiento – Grupo Valverdi',description:'Colaborador oficial',logo:'sponsors/arbitros-en-movimiento.webp',url:'https://www.instagram.com/arbitrosenmovimientolaplata/'}
- ];
- return '<section class="sponsors-section"><div class="section-head"><div><h2>NUESTROS SPONSORS</h2><p>Gracias por acompañar a Torneo La Gambeta</p></div></div><div class="sponsors-grid">'+
- sponsors.map(s=>'<a class="sponsor-card" href="'+s.url+'" target="_blank" rel="noopener noreferrer" aria-label="Instagram de '+s.name+'"><div class="sponsor-logo-wrap"><img src="'+s.logo+'" alt="Logo de '+s.name+'"></div><div class="sponsor-info"><strong>'+s.name+'</strong><span>'+s.description+'</span><small>Instagram ↗</small></div></a>').join('')+
- '</div></section>';
+ return `${sectionHead('Resumen del campeonato','Estado general de Torneo La Gambeta')}
+ <div class="grid">
+ <div class="panel"><h3>Próximo partido</h3>${next?`<b>${teamName(next.home)} vs ${teamName(next.away)}</b><p class="muted">${esc(next.date||'Fecha a confirmar')} · ${esc(next.time||'Horario a confirmar')}</p>`:'<p class="muted">Todavía no hay partidos programados.</p>'}</div>
+ <div class="panel"><h3>Equipos participantes</h3><b style="font:36px 'Barlow Condensed';color:var(--gold)">${db.teams.length}</b><p class="muted">Equipos cargados en el torneo</p></div>
+ <div class="panel"><h3>Accesos</h3><p class="muted">Toda la información del campeonato está disponible para consultar sin registrarse. Solo el organizador puede modificarla.</p></div>
+ </div>
+ <div class="panel"><h3>Bienvenidos</h3><p class="muted">Fixture, resultados, posiciones, goleadores y disciplina. Toda la información oficial del campeonato en un solo lugar.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':''}</div>
+ ${refereesHome()}`;
 }
 
 function refereesHome(){

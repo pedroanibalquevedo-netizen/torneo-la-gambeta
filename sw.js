@@ -1,5 +1,5 @@
-const CACHE='gambeta-v42';
-const FILES=['./','index.html','styles.css','app.js','manifest.json','logo.webp','sponsors/la-candela.webp','sponsors/bella-cucina.webp','sponsors/arbitros-en-movimiento.webp'];
+const CACHE='gambeta-v40';
+const FILES=['./','index.html','styles.css','app.js','manifest.json','logo.webp'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
