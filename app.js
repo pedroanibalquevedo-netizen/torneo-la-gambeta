@@ -49,7 +49,7 @@ function sponsorsHome(){
   {name:'La Candela',description:'Complejo deportivo',logo:'sponsors/la-candela.webp',url:'https://www.instagram.com/lacandelacanchasdefutbol/'},
   {name:'Bella Cucina',description:'Comidas caseras',logo:'sponsors/bella-cucina.webp',url:'https://www.instagram.com/bellacucinaok/'},
   {name:'Árbitros en Movimiento – Grupo Valverdi',description:'Colaborador oficial',logo:'sponsors/arbitros-en-movimiento.webp',url:'https://www.instagram.com/arbitrosenmovimientolaplata/'},
-  {name:'B² Indumentaria',description:'Ropa deportiva',logo:'sponsors/b2-indumentaria.jpg',url:'https://www.instagram.com/b.2indumentaria/'},
+  {name:'B² Indumentaria',description:'Ropa deportiva',logo:'sponsors/b2-indumentaria.jpg?v=49',url:'https://www.instagram.com/b.2indumentaria/'},
   {name:'República Fútbol',description:'Medio y streaming deportivo',logo:'sponsors/republica-futbol.jpg',url:'https://www.instagram.com/republicafutbol10/',youtube:'https://youtube.com/@estudiofunk_ftreaming'}
  ];
  return '<section class="sponsors-section"><div class="section-head"><div><h2>NUESTROS SPONSORS</h2><p>Gracias por acompañar a Torneo La Gambeta</p></div></div><div class="sponsors-grid">'+
