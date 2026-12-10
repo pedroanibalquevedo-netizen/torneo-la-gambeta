@@ -1,5 +1,5 @@
-const CACHE='gambeta-v52';
-const FILES=['./','index.html','styles.css','app.js','manifest.json','logo.webp','sponsors/la-candela.webp','sponsors/bella-cucina.webp','sponsors/arbitros-en-movimiento.webp','sponsors/b2-indumentaria.webp','sponsors/republica-futbol.jpg'];
+const CACHE='gambeta-v53';
+const FILES=['./','index.html','styles.css','app.js','manifest.json','logo.webp','sponsors/la-candela.webp','sponsors/bella-cucina.webp','sponsors/arbitros-en-movimiento.webp','sponsors/b2-indumentaria.webp','sponsors/republica-futbol.jpg','sponsors/maktub-by-luz.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
