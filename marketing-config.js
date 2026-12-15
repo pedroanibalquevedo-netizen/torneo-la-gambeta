@@ -1,6 +1,6 @@
 /* Configuración comercial editable. Completar solo con datos confirmados. */
 window.GAMBETA_MARKETING = {
-  promo: { enabled: true, discountPercent: 25, endDate: '2026-12-20', regularPrice: null, promotionalPrice: null },
+  promo: { enabled: true, discountPercent: 25, endDate: '2026-12-20', regularPrice: 120000, promotionalPrice: null },
   categories: ['Masculino +30', 'Masculino +40', 'Femenino libre'],
   startDate: '10 de enero de 2027',
   location: 'Predio La Candela, calle 89 entre 137 y 138, La Plata',
@@ -11,7 +11,7 @@ window.GAMBETA_MARKETING = {
   registrationIncludes: 'A confirmar',
   rulesUrl: '',
   prizes: { team: [], individual: [] },
-  whatsappNumber: '',
+  whatsappNumber: '5492212003748',
   whatsappMessage: '¡Hola! Quiero recibir información para inscribir a mi equipo en el Torneo La Gambeta',
   ga4MeasurementId: ''
 };

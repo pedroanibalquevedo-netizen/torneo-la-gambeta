@@ -54,7 +54,7 @@ function renderMarketing(){
  const discountPercent=Number(promo.discountPercent||25);
  const promotionalPrice=promo.promotionalPrice!==null&&promo.promotionalPrice!==undefined&&promo.promotionalPrice!==''?promo.promotionalPrice:(promo.regularPrice!==null&&promo.regularPrice!==undefined&&promo.regularPrice!==''?Number(promo.regularPrice)*(1-discountPercent/100):null);
  const pricesPending=promo.regularPrice===null||promo.regularPrice===undefined||promo.regularPrice===''||promotionalPrice===null;
- const waLink=wa||'#contacto-pendiente',waDisabled=wa?'':'aria-disabled="true" title="Falta confirmar el WhatsApp oficial de inscripción"';
+ const waLink=wa||'#contacto-pendiente',waDisabled=wa?'':'aria-disabled="true" title="Consultar por WhatsApp"';
  const categories=(c.categories||['Masculino +30','Masculino +40','Femenino libre']).map(x=>'<span class="category-chip">'+esc(x)+'</span>').join('');
  const photos=(c.venuePhotoUrls||[]).filter(Boolean);
  const photoMarkup=photos.length?'<div class="venue-gallery">'+photos.map((src,i)=>'<img src="'+esc(src)+'" alt="Foto real del predio La Candela '+(i+1)+'" loading="lazy">').join('')+'</div>':'<div class="venue-photo-pending"><span>FOTOGRAFÍAS OFICIALES PENDIENTES</span><small>Se incorporarán imágenes reales de La Candela cuando estén disponibles.</small></div>';
@@ -62,7 +62,7 @@ function renderMarketing(){
  const startDate=c.startDate||'A confirmar',locationLabel=c.location||'Predio La Candela, La Plata';
  const categoryText=(c.categories||['Masculino +30','Masculino +40','Femenino libre']).join(', ');
  const faq=[
-  ['¿Cómo inscribo a mi equipo?','Escribinos por WhatsApp para recibir los pasos de inscripción. El contacto oficial está pendiente de confirmación.'],
+  ['¿Cómo inscribo a mi equipo?','Escribinos por WhatsApp al 221 200-3748 para recibir los pasos de inscripción.'],
   ['¿Cuánto cuesta participar?',pricesPending?'Los valores de inscripción regular y promocional están pendientes de confirmación por la organización.':'El valor regular es '+moneyLabel(promo.regularPrice)+' y el promocional es '+moneyLabel(promotionalPrice)+'.'],
   ['¿Qué categorías están disponibles?',categoryText+'.'],
   ['¿Cuándo comienza el torneo?','El inicio está previsto para el '+startDate+'.'],
@@ -75,7 +75,7 @@ function renderMarketing(){
  const promoHtml=promoStillValid?'<section class="promo-banner" id="promo"><div class="promo-copy"><span class="promo-kicker">PROMOCIÓN DE LANZAMIENTO</span><strong>'+Number(promo.discountPercent||25)+'% OFF</strong><span>EN INSCRIPCIONES HASTA EL '+dateLabel.toUpperCase()+'</span></div><div class="promo-prices"><div><small>Precio regular</small><b>'+moneyLabel(promo.regularPrice)+'</b></div><div><small>Precio promocional</small><b>'+moneyLabel(promotionalPrice)+'</b></div></div><p class="promo-note">'+(pricesPending?'Valores oficiales pendientes de confirmación.':'Promoción aplicada sobre el precio regular.')+'</p></section>':'';
  const prizeTeam=(c.prizes?.team||[]).length?c.prizes.team.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Premios colectivos oficiales pendientes de confirmación.</li>';
  const prizeIndividual=(c.prizes?.individual||[]).length?c.prizes.individual.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Reconocimientos individuales pendientes de confirmación.</li>';
- const waNote=wa?'':'<p class="contact-pending" id="contacto-pendiente">Para activar los botones de inscripción y WhatsApp falta confirmar el número oficial de contacto del torneo.</p>';
+ const waNote=wa?'':'<p class="contact-pending" id="contacto-pendiente"></p>';
  const mapUrl=c.mapUrl||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Predio La Candela, calle 89 entre 137 y 138, La Plata, Buenos Aires, Argentina');
  $('#marketing-content').innerHTML=
  '<section class="convocation-hero"><div class="convocation-copy"><p class="eyebrow">INSCRIPCIONES ABIERTAS</p><h1>TU EQUIPO.<br><span>TU PASIÓN.</span><br>TU TORNEO.</h1><p class="convocation-subtitle">El nuevo torneo de fútbol 9 de La Plata.</p><div class="convocation-tags">'+categories+'</div><div class="convocation-facts"><span><b>INICIO</b>'+esc(startDate)+'</span><span><b>SEDE</b>'+esc(locationLabel)+'</span></div><div class="convocation-actions"><a class="btn btn-gold btn-large '+(wa?'':'is-disabled')+'" href="'+waLink+'" '+waDisabled+' data-cta="inscripcion">INSCRIBÍ A TU EQUIPO</a><a class="btn btn-outline btn-large '+(wa?'':'is-disabled')+'" href="'+waLink+'" '+waDisabled+' data-cta="whatsapp">CONSULTAS POR WHATSAPP</a></div>'+waNote+'</div><div class="convocation-mark"><img src="logo.webp" alt="Torneo La Gambeta"></div></section>'+
@@ -85,7 +85,7 @@ function renderMarketing(){
  '<section class="marketing-section prizes-section"><div class="section-head"><div><h2>PREMIOS DEL CAMPEONATO</h2><p>Reconocimientos colectivos e individuales.</p></div></div><div class="prize-grid"><article class="info-card"><span>PREMIOS COLECTIVOS</span><ul>'+prizeTeam+'</ul></article><article class="info-card"><span>PREMIOS INDIVIDUALES</span><ul>'+prizeIndividual+'</ul></article></div></section>'+
  '<section class="marketing-section faq-section"><div class="section-head"><div><h2>PREGUNTAS FRECUENTES</h2><p>Respuestas para organizar tu inscripción.</p></div></div><div class="faq-list">'+faqHtml+'</div></section>';
  const floating=$('#floating-whatsapp');
- if(floating){if(wa){floating.href=wa;floating.classList.remove('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}else{floating.href='#contacto-pendiente';floating.classList.add('is-disabled');floating.setAttribute('aria-label','WhatsApp pendiente de confirmar');}}
+ if(floating){if(wa){floating.href=wa;floating.classList.remove('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}else{floating.href='#contacto-pendiente';floating.classList.add('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}}
 }
 function initMarketingAnalytics(){
  const c=marketingConfig(),params=new URLSearchParams(location.search),keys=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
