@@ -51,25 +51,28 @@ function whatsappUrl(){const c=marketingConfig(),number=String(c.whatsappNumber|
 function renderMarketing(){
  const c=marketingConfig(),promo=c.promo||{},wa=whatsappUrl(),endDate=promo.endDate||'2026-12-20';
  const promoStillValid=!!promo.enabled&&Date.now()<=new Date(endDate+'T23:59:59').getTime();
+ const discountPercent=Number(promo.discountPercent||25);
+ const promotionalPrice=promo.promotionalPrice!==null&&promo.promotionalPrice!==undefined&&promo.promotionalPrice!==''?promo.promotionalPrice:(promo.regularPrice!==null&&promo.regularPrice!==undefined&&promo.regularPrice!==''?Number(promo.regularPrice)*(1-discountPercent/100):null);
+ const pricesPending=promo.regularPrice===null||promo.regularPrice===undefined||promo.regularPrice===''||promotionalPrice===null;
  const waLink=wa||'#contacto-pendiente',waDisabled=wa?'':'aria-disabled="true" title="Falta confirmar el WhatsApp oficial de inscripción"';
  const categories=(c.categories||['Masculino +30','Masculino +40','Femenino libre']).map(x=>'<span class="category-chip">'+esc(x)+'</span>').join('');
  const photos=(c.venuePhotoUrls||[]).filter(Boolean);
  const photoMarkup=photos.length?'<div class="venue-gallery">'+photos.map((src,i)=>'<img src="'+esc(src)+'" alt="Foto real del predio La Candela '+(i+1)+'" loading="lazy">').join('')+'</div>':'<div class="venue-photo-pending"><span>FOTOGRAFÍAS OFICIALES PENDIENTES</span><small>Se incorporarán imágenes reales de La Candela cuando estén disponibles.</small></div>';
- const dateLabel=endDate?new Date(endDate+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'long'}):'a confirmar';
+ const dateLabel=endDate?new Date(endDate+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}):'a confirmar';
  const startDate=c.startDate||'A confirmar',locationLabel=c.location||'Predio La Candela, La Plata';
  const categoryText=(c.categories||['Masculino +30','Masculino +40','Femenino libre']).join(', ');
  const faq=[
   ['¿Cómo inscribo a mi equipo?','Escribinos por WhatsApp para recibir los pasos de inscripción. El contacto oficial está pendiente de confirmación.'],
-  ['¿Cuánto cuesta participar?','Los valores de inscripción regular y promocional están pendientes de confirmación por la organización.'],
+  ['¿Cuánto cuesta participar?',pricesPending?'Los valores de inscripción regular y promocional están pendientes de confirmación por la organización.':'El valor regular es '+moneyLabel(promo.regularPrice)+' y el promocional es '+moneyLabel(promotionalPrice)+'.'],
   ['¿Qué categorías están disponibles?',categoryText+'.'],
   ['¿Cuándo comienza el torneo?','El inicio está previsto para el '+startDate+'.'],
   ['¿Dónde se juega?','En '+locationLabel+'.'],
   ['¿Qué incluye la inscripción?','La organización debe confirmar los conceptos incluidos en el valor de inscripción.'],
   ['¿Cómo reservo mi cupo?','Contactá a la organización para conocer el procedimiento y la confirmación de la vacante.'],
-  ['¿Hasta cuándo está vigente la promoción?','El descuento está anunciado hasta el '+dateLabel+' de 2026, sujeto a las condiciones oficiales.']
+  ['¿Hasta cuándo está vigente la promoción?','El descuento está anunciado hasta el '+dateLabel+', sujeto a las condiciones oficiales.']
  ];
  const faqHtml=faq.map((x,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(x[0])+'</summary><p>'+esc(x[1])+'</p></details>').join('');
- const promoHtml=promoStillValid?'<section class="promo-banner" id="promo"><div class="promo-copy"><span class="promo-kicker">PROMOCIÓN DE LANZAMIENTO</span><strong>'+Number(promo.discountPercent||25)+'% OFF</strong><span>EN INSCRIPCIONES HASTA EL '+dateLabel.toUpperCase()+'</span></div><div class="promo-prices"><div><small>Precio regular</small><b>'+moneyLabel(promo.regularPrice)+'</b></div><div><small>Precio promocional</small><b>'+moneyLabel(promo.promotionalPrice)+'</b></div></div><p class="promo-note">Valores oficiales pendientes de confirmación.</p></section>':'';
+ const promoHtml=promoStillValid?'<section class="promo-banner" id="promo"><div class="promo-copy"><span class="promo-kicker">PROMOCIÓN DE LANZAMIENTO</span><strong>'+Number(promo.discountPercent||25)+'% OFF</strong><span>EN INSCRIPCIONES HASTA EL '+dateLabel.toUpperCase()+'</span></div><div class="promo-prices"><div><small>Precio regular</small><b>'+moneyLabel(promo.regularPrice)+'</b></div><div><small>Precio promocional</small><b>'+moneyLabel(promotionalPrice)+'</b></div></div><p class="promo-note">'+(pricesPending?'Valores oficiales pendientes de confirmación.':'Promoción aplicada sobre el precio regular.')+'</p></section>':'';
  const prizeTeam=(c.prizes?.team||[]).length?c.prizes.team.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Premios colectivos oficiales pendientes de confirmación.</li>';
  const prizeIndividual=(c.prizes?.individual||[]).length?c.prizes.individual.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Reconocimientos individuales pendientes de confirmación.</li>';
  const waNote=wa?'':'<p class="contact-pending" id="contacto-pendiente">Para activar los botones de inscripción y WhatsApp falta confirmar el número oficial de contacto del torneo.</p>';
