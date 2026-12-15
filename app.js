@@ -16,11 +16,11 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
-function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none'; }
+function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-small" data-act="${act}">${label}</button>`:''}
 function render(){
- nav();summary();
+ nav();summary();renderMarketing();$('#sponsors-slot').innerHTML=sponsorsHome();
  const c=$('#content');
  if(view==='inicio') c.innerHTML=home();
  if(view==='equipos') c.innerHTML=teamsView();
@@ -33,16 +33,66 @@ function render(){
 }
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
- return `${sectionHead('Resumen del campeonato','Estado general de Torneo La Gambeta')}
+ return `${sectionHead('Resumen del campeonato','Panel de seguimiento y gestión deportiva')}
  <div class="grid">
  <div class="panel"><h3>Próximo partido</h3>${next?`<b>${teamName(next.home)} vs ${teamName(next.away)}</b><p class="muted">${esc(next.date||'Fecha a confirmar')} · ${esc(next.time||'Horario a confirmar')}</p>`:'<p class="muted">Todavía no hay partidos programados.</p>'}</div>
- <div class="panel"><h3>Equipos participantes</h3><b style="font:36px 'Barlow Condensed';color:var(--gold)">${db.teams.length}</b><p class="muted">Equipos cargados en el torneo</p></div>
- <div class="panel"><h3>Accesos</h3><p class="muted">Toda la información del campeonato está disponible para consultar sin registrarse. Solo el organizador puede modificarla.</p></div>
+ <div class="panel"><h3>Equipos participantes</h3><b style="font:36px 'Barlow Condensed';color:var(--gold)">${db.teams.length}</b><p class="muted">Equipos cargados en el campeonato</p></div>
+ <div class="panel"><h3>Acceso público</h3><p class="muted">Fixture, posiciones, resultados y estadísticas se pueden consultar sin iniciar sesión. Solo la organización puede modificar los datos.</p></div>
  </div>
- <div class="panel"><h3>Bienvenidos</h3><p class="muted">Fixture, resultados, posiciones, goleadores y disciplina. Toda la información oficial del campeonato en un solo lugar.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':''}</div>
- ${refereesHome()}\n ${sponsorsHome()}`;
+ <div class="panel"><h3>Seguí el campeonato</h3><p class="muted">Consultá equipos, fixture, tabla de posiciones, goleadores, valla menos vencida y disciplina.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':''}</div>
+ ${refereesHome()}`;
 }
 
+
+
+function marketingConfig(){return window.GAMBETA_MARKETING||{};}
+function moneyLabel(value){if(value===null||value===undefined||value==='')return 'A confirmar';const n=Number(value);return Number.isFinite(n)?new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n):String(value);}
+function whatsappUrl(){const c=marketingConfig(),number=String(c.whatsappNumber||'').replace(/\\D/g,'');return number?'https://wa.me/'+number+'?text='+encodeURIComponent(c.whatsappMessage||'¡Hola! Quiero recibir información para inscribir a mi equipo en el Torneo La Gambeta'):'';}
+function renderMarketing(){
+ const c=marketingConfig(),promo=c.promo||{},wa=whatsappUrl(),endDate=promo.endDate||'2026-12-20';
+ const promoStillValid=!!promo.enabled&&Date.now()<=new Date(endDate+'T23:59:59').getTime();
+ const waLink=wa||'#contacto-pendiente',waDisabled=wa?'':'aria-disabled="true" title="Falta confirmar el WhatsApp oficial de inscripción"';
+ const categories=(c.categories||['Masculino +30','Masculino +40','Femenino libre']).map(x=>'<span class="category-chip">'+esc(x)+'</span>').join('');
+ const photos=(c.venuePhotoUrls||[]).filter(Boolean);
+ const photoMarkup=photos.length?'<div class="venue-gallery">'+photos.map((src,i)=>'<img src="'+esc(src)+'" alt="Foto real del predio La Candela '+(i+1)+'" loading="lazy">').join('')+'</div>':'<div class="venue-photo-pending"><span>FOTOGRAFÍAS OFICIALES PENDIENTES</span><small>Se incorporarán imágenes reales de La Candela cuando estén disponibles.</small></div>';
+ const faq=[
+  ['¿Cómo inscribo a mi equipo?','Escribinos por WhatsApp para recibir los pasos de inscripción. El contacto oficial está pendiente de confirmación.'],
+  ['¿Cuánto cuesta participar?','Los valores de inscripción regular y promocional están pendientes de confirmación por la organización.'],
+  ['¿Qué categorías están disponibles?','Masculino +30, masculino +40 y femenino libre.'],
+  ['¿Cuándo comienza el torneo?','El inicio está previsto para el 10 de enero de 2027.'],
+  ['¿Dónde se juega?','En el Predio La Candela, calle 89 entre 137 y 138, La Plata.'],
+  ['¿Qué incluye la inscripción?','La organización debe confirmar los conceptos incluidos en el valor de inscripción.'],
+  ['¿Cómo reservo mi cupo?','Contactá a la organización para conocer el procedimiento y la confirmación de la vacante.'],
+  ['¿Hasta cuándo está vigente la promoción?','El 25% de descuento está anunciado hasta el 20 de diciembre de 2026, sujeto a las condiciones oficiales.']
+ ];
+ const faqHtml=faq.map((x,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(x[0])+'</summary><p>'+esc(x[1])+'</p></details>').join('');
+ const promoHtml=promoStillValid?'<section class="promo-banner" id="promo"><div class="promo-copy"><span class="promo-kicker">PROMOCIÓN DE LANZAMIENTO</span><strong>'+Number(promo.discountPercent||25)+'% OFF</strong><span>EN INSCRIPCIONES HASTA EL 20 DE DICIEMBRE</span></div><div class="promo-prices"><div><small>Precio regular</small><b>'+moneyLabel(promo.regularPrice)+'</b></div><div><small>Precio promocional</small><b>'+moneyLabel(promo.promotionalPrice)+'</b></div></div><p class="promo-note">Valores oficiales pendientes de confirmación.</p></section>':'';
+ const prizeTeam=(c.prizes?.team||[]).length?c.prizes.team.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Premios colectivos oficiales pendientes de confirmación.</li>';
+ const prizeIndividual=(c.prizes?.individual||[]).length?c.prizes.individual.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Reconocimientos individuales pendientes de confirmación.</li>';
+ const waNote=wa?'':'<p class="contact-pending" id="contacto-pendiente">Para activar los botones de inscripción y WhatsApp falta confirmar el número oficial de contacto del torneo.</p>';
+ const mapUrl=c.mapUrl||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('Predio La Candela, calle 89 entre 137 y 138, La Plata, Buenos Aires, Argentina');
+ $('#marketing-content').innerHTML=
+ '<section class="convocation-hero"><div class="convocation-copy"><p class="eyebrow">INSCRIPCIONES ABIERTAS</p><h1>TU EQUIPO.<br><span>TU PASIÓN.</span><br>TU TORNEO.</h1><p class="convocation-subtitle">El nuevo torneo de fútbol 9 de La Plata.</p><div class="convocation-tags">'+categories+'</div><div class="convocation-facts"><span><b>INICIO</b>10 de enero de 2027</span><span><b>SEDE</b>Predio La Candela · La Plata</span></div><div class="convocation-actions"><a class="btn btn-gold btn-large '+(wa?'':'is-disabled')+'" href="'+waLink+'" '+waDisabled+' data-cta="inscripcion">INSCRIBÍ A TU EQUIPO</a><a class="btn btn-outline btn-large '+(wa?'':'is-disabled')+'" href="'+waLink+'" '+waDisabled+' data-cta="whatsapp">CONSULTAS POR WHATSAPP</a></div>'+waNote+'</div><div class="convocation-mark"><img src="logo.webp" alt="Torneo La Gambeta"></div></section>'+
+ promoHtml+
+ '<section class="marketing-section tournament-info"><div class="section-head"><div><h2>EL TORNEO</h2><p>Todo lo que necesitás saber antes de sumarte.</p></div></div><div class="info-grid"><article class="info-card"><span>MODALIDAD</span><b>Fútbol 9</b></article><article class="info-card"><span>CATEGORÍAS</span><b>+30 · +40 · Femenino libre</b></article><article class="info-card"><span>COMIENZO</span><b>10/01/2027</b></article><article class="info-card"><span>DÍAS Y HORARIOS</span><b>'+esc(c.daysAndTimes||'A confirmar')+'</b></article><article class="info-card"><span>INSCRIPCIÓN</span><b>Regular: '+moneyLabel(promo.regularPrice)+'</b></article><article class="info-card"><span>REQUISITOS</span><b>'+esc(c.requirements||'A confirmar')+'</b></article><article class="info-card"><span>¿QUÉ INCLUYE?</span><b>'+esc(c.registrationIncludes||'A confirmar')+'</b></article><article class="info-card"><span>REGLAMENTO</span><b>'+(c.rulesUrl?'<a class="gold-link" href="'+esc(c.rulesUrl)+'" target="_blank" rel="noopener">Consultar reglamento</a>':'Pendiente de publicación')+'</b></article></div><p class="pending-note">Los datos que figuran como “A confirmar” serán completados cuando la organización los defina.</p></section>'+
+ '<section class="marketing-section venue-section"><div class="section-head"><div><h2>LA SEDE: PREDIO LA CANDELA</h2><p>Calle 89 entre 137 y 138 · La Plata</p></div><a class="btn btn-ghost" href="'+esc(mapUrl)+'" target="_blank" rel="noopener noreferrer" data-cta="mapa">CÓMO LLEGAR</a></div><div class="venue-layout"><div class="venue-copy"><ul class="venue-features"><li><span>✓</span> Canchas de pasto natural</li><li><span>✓</span> Vestuarios con duchas</li><li><span>✓</span> Servicio de buffet</li></ul><p class="muted">Ubicación del complejo: 137 y 89, La Plata.</p></div><div class="venue-media">'+photoMarkup+'</div></div></section>'+
+ '<section class="marketing-section prizes-section"><div class="section-head"><div><h2>PREMIOS DEL CAMPEONATO</h2><p>Reconocimientos colectivos e individuales.</p></div></div><div class="prize-grid"><article class="info-card"><span>PREMIOS COLECTIVOS</span><ul>'+prizeTeam+'</ul></article><article class="info-card"><span>PREMIOS INDIVIDUALES</span><ul>'+prizeIndividual+'</ul></article></div></section>'+
+ '<section class="marketing-section faq-section"><div class="section-head"><div><h2>PREGUNTAS FRECUENTES</h2><p>Respuestas para organizar tu inscripción.</p></div></div><div class="faq-list">'+faqHtml+'</div></section>';
+ const floating=$('#floating-whatsapp');
+ if(floating){if(wa){floating.href=wa;floating.classList.remove('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}else{floating.href='#contacto-pendiente';floating.classList.add('is-disabled');floating.setAttribute('aria-label','WhatsApp pendiente de confirmar');}}
+}
+function initMarketingAnalytics(){
+ const c=marketingConfig(),params=new URLSearchParams(location.search),keys=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+ const attribution={};keys.forEach(k=>{if(params.has(k))attribution[k]=params.get(k);});
+ if(Object.keys(attribution).length){try{sessionStorage.setItem('gambeta_attribution',JSON.stringify(attribution));}catch(e){}}
+ const saved=(()=>{try{return JSON.parse(sessionStorage.getItem('gambeta_attribution')||'{}')}catch(e){return {};}})();
+ window.dataLayer=window.dataLayer||[];
+ function send(name,extra={}){const event={event:'gambeta_'+name,...saved,...extra,ts:new Date().toISOString()};window.dataLayer.push(event);try{const all=JSON.parse(localStorage.getItem('gambeta_marketing_events')||'[]');all.push(event);localStorage.setItem('gambeta_marketing_events',JSON.stringify(all.slice(-300)));}catch(e){}}
+ window.gambetaTrack=send;
+ send('page_view',{page:location.pathname});
+ if(c.ga4MeasurementId&&!window.gtag){const id=c.ga4MeasurementId,script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(script);window.gtag=function(){window.dataLayer.push(arguments)};window.gtag('js',new Date());window.gtag('config',id,{send_page_view:true});}
+ document.addEventListener('click',e=>{const link=e.target.closest('[data-cta]');if(link)send('cta_click',{cta:link.dataset.cta,destination:link.getAttribute('href')||''});});
+}
 
 function sponsorsHome(){
  const sponsors=[
@@ -53,8 +103,8 @@ function sponsorsHome(){
   {name:'República Fútbol',description:'Medio y streaming deportivo',logo:'sponsors/republica-futbol.jpg',url:'https://www.instagram.com/republicafutbol10/',youtube:'https://youtube.com/@estudiofunk_ftreaming'},
   {name:'Maktub by Luz',description:'Indumentaria y moda',logo:'sponsors/maktub-by-luz.jpg',url:'https://www.instagram.com/maktub__byluz/'}
  ];
- return '<section class="sponsors-section"><div class="section-head"><div><h2>NUESTROS SPONSORS</h2><p>Gracias por acompañar a Torneo La Gambeta</p></div></div><div class="sponsors-grid">'+
- sponsors.map(s=>'<div class="sponsor-card"><div class="sponsor-logo-wrap"><img src="'+s.logo+'" alt="Logo de '+s.name+'"></div><div class="sponsor-info"><strong>'+s.name+'</strong><span>'+s.description+'</span><div class="sponsor-links"><a href="'+s.url+'" target="_blank" rel="noopener noreferrer">Instagram ↗</a>'+(s.youtube?'<a href="'+s.youtube+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a>':'')+'</div></div></div>').join('')+
+ return '<section class="sponsors-section marketing-section"><div class="section-head"><div><h2>NUESTROS SPONSORS Y COLABORADORES</h2><p>Gracias por acompañar a Torneo La Gambeta</p></div></div><div class="sponsors-grid">'+
+ sponsors.map(s=>'<article class="sponsor-card"><div class="sponsor-logo-wrap"><img src="'+s.logo+'" alt="Logo de '+s.name+'" loading="lazy"></div><div class="sponsor-info"><strong>'+s.name+'</strong><span>'+s.description+'</span><div class="sponsor-links"><a href="'+s.url+'" target="_blank" rel="noopener noreferrer">Instagram ↗</a>'+(s.youtube?'<a href="'+s.youtube+'" target="_blank" rel="noopener noreferrer">YouTube ↗</a>':'')+'</div></div></article>').join('')+
  '</div></section>';
 }
 
@@ -304,6 +354,7 @@ document.addEventListener('click',e=>{let sv=e.target.closest('[data-sanction-se
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
 render();
+initMarketingAnalytics();
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 

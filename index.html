@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090909">
-  <title>Torneo La Gambeta | Gestión</title>
+  <title>Torneo La Gambeta | Inscripciones abiertas</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=41">
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
   <div id="app">
     <header class="topbar">
       <div class="brand">
         <img src="logo.webp" alt="Torneo La Gambeta">
-        <div><strong>TORNEO <span>LA GAMBETA</span></strong><small>GESTIÓN OFICIAL · FÚTBOL 9</small></div>
+        <div><strong>TORNEO <span>LA GAMBETA</span></strong><small>TORNEO DE FÚTBOL 9 · LA PLATA</small></div>
       </div>
       <div class="top-actions">
         <span id="role-pill" class="role-pill">PÚBLICO</span>
@@ -23,19 +23,10 @@
     </header>
 
     <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">EL TORNEO SE JUEGA ACÁ</p>
-          <h1>Pasión, competencia<br><span>y fair play.</span></h1>
-          <p>Todo el campeonato en un solo lugar: equipos, fixture, posiciones y estadísticas.</p>
-          <div class="hero-actions">
-            <button class="btn btn-gold" data-view="fixture">Ver fixture</button>
-            <button class="btn btn-outline" data-view="tabla">Tabla de posiciones</button>
-          </div>
-        </div>
-        <div class="hero-mark"><img src="logo.webp" alt=""></div>
-      </section>
-
+      <section id="marketing-content" aria-label="Convocatoria e información del torneo"></section>
+      <div id="sponsors-slot"></div>
+      <section class="championship-area" id="campeonato">
+        <div class="championship-heading"><p class="eyebrow">INFORMACIÓN DEPORTIVA</p><h2>CAMPEONATO · SEGUÍ EL TORNEO</h2><p>Equipos, fixture, resultados, posiciones y estadísticas oficiales.</p></div>
       <section class="stats-strip" id="summary"></section>
       <nav class="tabs" id="tabs">
         <button class="tab active" data-view="inicio">Resumen</button>
@@ -48,6 +39,7 @@
         <button class="tab" data-view="sanciones">Sanciones</button>
       </nav>
       <section id="content" class="content"></section>
+      </section>
       <footer><span>TORNEO LA GAMBETA</span><span>FÚTBOL 9 · ORGANIZACIÓN Y RESPETO</span></footer>
     </main>
   </div>
@@ -73,6 +65,8 @@
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
+  <script src="marketing-config.js?v=1"></script>
+  <a id="floating-whatsapp" class="floating-whatsapp is-disabled" href="#contacto-pendiente" aria-label="WhatsApp pendiente de confirmar">WhatsApp</a>
   <script>
     (function () {
       var appStarted = false;
@@ -86,7 +80,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=55';
+        app.src = 'app.js?v=56';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
