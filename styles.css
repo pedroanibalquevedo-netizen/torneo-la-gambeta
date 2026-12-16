@@ -172,3 +172,9 @@ body.media-viewer-open{overflow:hidden}
 .faq-answer[hidden]{display:none!important}
 .faq-answer p{display:block!important;visibility:visible!important;opacity:1!important;color:#c4c0b7;font-size:12px;line-height:1.6;margin:12px 0 2px}
 .faq-item.is-open{border-color:#705820}
+
+/* FAQ robusto: la respuesta solo se oculta cuando el atributo hidden está presente */
+.faq-section .faq-answer{display:block!important}
+.faq-section .faq-answer[hidden]{display:none!important}
+.faq-section .faq-question{position:relative;z-index:2;min-height:42px;touch-action:manipulation;pointer-events:auto}
+.faq-section .faq-answer p{display:block!important;color:#f1eee7!important;opacity:1!important;visibility:visible!important}
