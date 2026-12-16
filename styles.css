@@ -164,3 +164,11 @@ body.media-viewer-open{overflow:hidden}
 .venue-media-thumb{cursor:zoom-in}
 .referee-photo-link{cursor:zoom-in}
 @media(max-width:600px){.gambeta-media-viewer{padding:55px 40px 42px}.gmv-close,.gmv-prev,.gmv-next{width:36px;height:36px;font-size:23px}.gmv-close{top:9px;right:9px}.gmv-prev{left:3px}.gmv-next{right:3px}}
+
+/* FAQ: apertura controlada por botón, compatible con móviles */
+.faq-question{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:0;border:0;background:transparent;color:#f4d27c;text-align:left;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.faq-question b{flex:0 0 auto;color:#f4d27c;font-size:20px;line-height:1}
+.faq-answer{display:block}
+.faq-answer[hidden]{display:none!important}
+.faq-answer p{display:block!important;visibility:visible!important;opacity:1!important;color:#c4c0b7;font-size:12px;line-height:1.6;margin:12px 0 2px}
+.faq-item.is-open{border-color:#705820}
