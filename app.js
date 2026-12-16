@@ -84,7 +84,7 @@ function renderMarketing(){
   ['¿Hasta cuándo está vigente la promoción?','El descuento está anunciado hasta el '+dateLabel+', sujeto a las condiciones oficiales.']
  ];
  const faq=(c.faq&&c.faq.length?c.faq:defaultFaq.map(x=>({question:x[0],answer:x[1]}))).slice(0,8).map(x=>[x.question||x[0]||'',x.answer||x[1]||'']);
- const faqHtml=faq.map((x,i)=>'<article class="faq-item'+(i===0?' is-open':'')+'"><button type="button" class="faq-question" aria-expanded="'+(i===0?'true':'false')+'" aria-controls="faq-answer-'+i+'" data-faq-toggle="'+i+'"><span>'+esc(x[0])+'</span><b aria-hidden="true">'+(i===0?'−':'+')+'</b></button><div class="faq-answer" id="faq-answer-'+i+'" '+(i===0?'':'hidden')+'><p>'+esc(x[1])+'</p></div></article>').join('');
+ const faqHtml=faq.map((x)=>'<article class="faq-item"><div class="faq-question"><span>'+esc(x[0])+'</span></div><div class="faq-answer"><p>'+esc(x[1])+'</p></div></article>').join('');
  const faqEditor=isAdmin()?'<div class="marketing-admin-editor"><h3>EDITAR PREGUNTAS FRECUENTES</h3>'+Array.from({length:8},(_,i)=>'<div class="faq-edit-row"><label>Pregunta '+(i+1)+'<input id="faq-q-'+i+'" maxlength="180" value="'+esc(faq[i]?.[0]||'')+'" placeholder="Escribí la pregunta"></label><label>Respuesta '+(i+1)+'<textarea id="faq-a-'+i+'" rows="2" maxlength="700" placeholder="Escribí la respuesta">'+esc(faq[i]?.[1]||'')+'</textarea></label></div>').join('')+'</div>':'';
   const promoHtml=promoStillValid?'<section class="promo-banner" id="promo"><div class="promo-copy"><span class="promo-kicker">PROMOCIÓN DE LANZAMIENTO</span><strong>'+Number(promo.discountPercent||25)+'% OFF</strong><span>EN INSCRIPCIONES HASTA EL '+dateLabel.toUpperCase()+'</span></div><div class="promo-prices"><div><small>Precio regular</small><b>'+moneyLabel(promo.regularPrice)+'</b></div><div><small>Precio promocional</small><b>'+moneyLabel(promotionalPrice)+'</b></div></div><p class="promo-note">'+(pricesPending?'Valores oficiales pendientes de confirmación.':'Promoción aplicada sobre el precio regular.')+'</p></section>':'';
  const prizeTeam=(c.prizes?.team||[]).length?c.prizes.team.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li>Premios colectivos oficiales pendientes de confirmación.</li>';
@@ -107,22 +107,7 @@ function renderMarketing(){
 
 }
 
-// FAQ: delegación global, independiente de cuándo se renderice el contenido.
-document.addEventListener('click',function(event){
- const button=event.target.closest('.faq-question[data-faq-toggle]');
- if(!button)return;
- event.preventDefault();
- const answer=document.getElementById(button.getAttribute('aria-controls'));
- if(!answer)return;
- const willOpen=button.getAttribute('aria-expanded')!=='true';
- button.setAttribute('aria-expanded',willOpen?'true':'false');
- answer.hidden=!willOpen;
- answer.style.setProperty('display',willOpen?'block':'none','important');
- const item=button.closest('.faq-item');
- if(item)item.classList.toggle('is-open',willOpen);
- const sign=button.querySelector('b');
- if(sign)sign.textContent=willOpen?'−':'+';
-},true);
+// Las respuestas frecuentes se muestran siempre; no dependen de eventos ni scripts.
 
 // Visor único de imágenes y videos: delegación global para que funcione también
 // con las tarjetas de árbitros, que se renderizan en otra sección.
