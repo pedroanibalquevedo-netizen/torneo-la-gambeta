@@ -102,10 +102,27 @@ function renderMarketing(){
  '<section class="marketing-section faq-section"><div class="section-head"><div><h2>PREGUNTAS FRECUENTES</h2><p>Respuestas para organizar tu inscripción.</p></div></div><div class="faq-list">'+faqHtml+'</div>'+faqEditor+(isAdmin()?'<button class="btn btn-gold btn-small" id="save-marketing-content" type="button">Guardar horarios, preguntas y premios</button>':'')+'</section>';
  const floating=$('#floating-whatsapp');
  if(floating){if(wa){floating.href=wa;floating.classList.remove('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}else{floating.href='#contacto-pendiente';floating.classList.add('is-disabled');floating.setAttribute('aria-label','Consultar por WhatsApp');}}
- document.querySelectorAll('[data-faq-toggle]').forEach(button=>{button.onclick=()=>{const item=button.closest('.faq-item'),answer=item?.querySelector('.faq-answer'),open=button.getAttribute('aria-expanded')==='true';if(!item||!answer)return;button.setAttribute('aria-expanded',String(!open));answer.hidden=open;item.classList.toggle('is-open',!open);const symbol=button.querySelector('b');if(symbol)symbol.textContent=open?'+':'−';};});
+
  if(isAdmin()){const saveButton=$('#save-marketing-content');if(saveButton)saveButton.onclick=async()=>{saveButton.disabled=true;try{await saveMarketingContent();}catch(err){toast(err.message||'No se pudo guardar.');}finally{saveButton.disabled=false;}};const uploadInput=$('#venue-photo-upload');if(uploadInput)uploadInput.onchange=()=>uploadVenuePhotos(uploadInput.files);const videoInput=$('#venue-video-upload');if(videoInput)videoInput.onchange=()=>uploadVenueVideos(videoInput.files);document.querySelectorAll('[data-remove-venue-media]').forEach(button=>button.onclick=()=>removeVenueMedia(button.dataset.removeVenueMedia,button.dataset.isVideo==='1'));}
 
 }
+
+// FAQ: delegación global, independiente de cuándo se renderice el contenido.
+document.addEventListener('click',function(event){
+ const button=event.target.closest('.faq-question[data-faq-toggle]');
+ if(!button)return;
+ event.preventDefault();
+ const answer=document.getElementById(button.getAttribute('aria-controls'));
+ if(!answer)return;
+ const willOpen=button.getAttribute('aria-expanded')!=='true';
+ button.setAttribute('aria-expanded',willOpen?'true':'false');
+ answer.hidden=!willOpen;
+ answer.style.setProperty('display',willOpen?'block':'none','important');
+ const item=button.closest('.faq-item');
+ if(item)item.classList.toggle('is-open',willOpen);
+ const sign=button.querySelector('b');
+ if(sign)sign.textContent=willOpen?'−':'+';
+},true);
 
 // Visor único de imágenes y videos: delegación global para que funcione también
 // con las tarjetas de árbitros, que se renderizan en otra sección.
