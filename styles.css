@@ -151,3 +151,16 @@
 .gallery-close{top:8px;right:8px}.gallery-prev{left:7px;top:50%;transform:translateY(-50%)}.gallery-next{right:7px;top:50%;transform:translateY(-50%)}
 .gallery-count{position:absolute;left:0;right:0;bottom:5px;text-align:center;color:#e6d6ad;font-size:12px}
 @media(max-width:600px){.venue-gallery-dialog{width:96vw;height:78vh;padding:38px 34px 30px}.venue-media-thumb img,.venue-media-thumb video{height:125px}.gallery-close,.gallery-prev,.gallery-next{width:34px;height:34px}}
+
+/* Visor global para galería del predio y fotos de árbitros */
+.gambeta-media-viewer{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.96);align-items:center;justify-content:center;padding:58px 54px 48px}
+.gambeta-media-viewer.is-open{display:flex}
+.gmv-stage{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0}
+.gmv-stage img,.gmv-stage video{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.gmv-close,.gmv-prev,.gmv-next{position:absolute;z-index:2;display:grid;place-items:center;width:44px;height:44px;border:1px solid #8a6a29;border-radius:50%;background:#211b0e;color:#f5d27a;font-size:28px;cursor:pointer}
+.gmv-close{top:12px;right:12px}.gmv-prev{left:8px;top:50%;transform:translateY(-50%)}.gmv-next{right:8px;top:50%;transform:translateY(-50%)}
+.gmv-count{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#e6d6ad;font-size:12px}
+body.media-viewer-open{overflow:hidden}
+.venue-media-thumb{cursor:zoom-in}
+.referee-photo-link{cursor:zoom-in}
+@media(max-width:600px){.gambeta-media-viewer{padding:55px 40px 42px}.gmv-close,.gmv-prev,.gmv-next{width:36px;height:36px;font-size:23px}.gmv-close{top:9px;right:9px}.gmv-prev{left:3px}.gmv-next{right:3px}}
