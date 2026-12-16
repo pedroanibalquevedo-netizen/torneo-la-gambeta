@@ -1,4 +1,5 @@
 -- La Gambeta v63: videos, galería pública, FAQ y premios editables.
+update storage.buckets set file_size_limit=10485760 where id='venue-photos';
 alter table public.marketing_settings
  add column if not exists venue_video_urls text[] not null default '{}',
  add column if not exists faq jsonb not null default '[]'::jsonb,
