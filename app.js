@@ -68,8 +68,14 @@ window.writeNewsField=function(field){
 async function publishNewsPost(button){
  if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
  if(!newsSettingsAvailable)throw new Error('Primero ejecutá supabase-noticias.sql en Supabase.');
- const form=$('#news-publish-form');if(!form)throw new Error('No encuentro el formulario de publicación. Volvé a entrar en Noticias.');
- const title=form.querySelector('[name="title"]')?.value.trim()||'',body=form.querySelector('[name="body"]')?.value.trim()||'',category=form.querySelector('[name="category"]')?.value||'Novedades',date=form.querySelector('[name="date"]')?.value||'',files=Array.from(form.querySelector('[name="media"]')?.files||[]),status=form.querySelector('#news-publish-status');
+ const dialog=button?.closest('#news-publish-dialog')||document.getElementById('news-publish-dialog');
+ const form=button?.closest('form')||dialog?.querySelector('#news-publish-form');if(!form)throw new Error('No encuentro el formulario de publicación. Cerrá y volvé a abrir Redactar noticia.');
+ const titleField=form.elements.namedItem('title')||dialog?.querySelector('#news-title');
+ const bodyField=form.elements.namedItem('body')||dialog?.querySelector('#news-body');
+ const categoryField=form.elements.namedItem('category')||dialog?.querySelector('#news-category');
+ const dateField=form.elements.namedItem('date')||dialog?.querySelector('#news-date');
+ const mediaField=form.elements.namedItem('media')||dialog?.querySelector('#news-media-upload');
+ const title=String(titleField?.value||'').trim(),body=String(bodyField?.value||'').trim(),category=categoryField?.value||'Novedades',date=dateField?.value||'',files=Array.from(mediaField?.files||[]),status=dialog?.querySelector('#news-publish-status');
  if(status)status.textContent='';
  if(!title)throw new Error('Escribí un título para la noticia.');
  if(!date)throw new Error('Elegí la fecha de la publicación.');
