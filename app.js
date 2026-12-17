@@ -75,9 +75,15 @@ async function publishNewsPost(button){
   }
   const posts=(marketingConfig().newsPosts||[]).slice();
   posts.unshift({id:postId,title,body,category,date,createdAt:new Date().toISOString(),media});
-  const saved=await cloud.from('marketing_settings').upsert({id:MARKETING_SETTINGS_ID,news_posts:posts,updated_at:new Date().toISOString()},{onConflict:'id'}).select('id,news_posts').single();
+  // Guardado explícito: actualizar la fila "main"; si no existe, crearla.
+  const newsPayload={news_posts:posts,updated_at:new Date().toISOString()};
+  let saved=await cloud.from('marketing_settings').update(newsPayload).eq('id',MARKETING_SETTINGS_ID).select('id,news_posts').maybeSingle();
   if(saved.error)throw saved.error;
-  if(!saved.data||!Array.isArray(saved.data.news_posts)||!saved.data.news_posts.some(p=>p.id===postId))throw new Error('Supabase no confirmó la publicación. No se guardó la noticia.');
+  if(!saved.data){
+   saved=await cloud.from('marketing_settings').insert({id:MARKETING_SETTINGS_ID,...newsPayload}).select('id,news_posts').single();
+   if(saved.error)throw saved.error;
+  }
+  if(!saved.data||!Array.isArray(saved.data.news_posts)||!saved.data.news_posts.some(p=>p.id===postId))throw new Error('Supabase no confirmó el título y el texto. La publicación no se guardó.');
   const marketing=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};marketing.newsPosts=saved.data.news_posts;
   view='noticias';render();toast('Noticia publicada correctamente.');
  }catch(err){
