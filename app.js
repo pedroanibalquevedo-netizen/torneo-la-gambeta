@@ -30,7 +30,59 @@ function render(){
  if(view==='goleadores') c.innerHTML=scorersView();
  if(view==='fairplay') c.innerHTML=fairView();
  if(view==='sanciones') c.innerHTML=sanctionsView();
+ if(view==='noticias') c.innerHTML=newsView();
 }
+
+function newsDateLabel(value){if(!value)return 'Fecha a confirmar';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?esc(value):d.toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});}
+function newsView(){
+ const posts=(marketingConfig().newsPosts||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||'')));
+ const categories=['Actualidad','Partidos','Goleadores','Figuras','Equipos','Novedades'];
+ const today=new Date(),todayValue=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+ const editor=isAdmin()?'<div class="news-admin panel"><h3>PUBLICAR NOTICIA</h3>'+(!newsSettingsAvailable?'<p class="news-warning">Para activar las publicaciones, primero ejecutá el archivo <b>supabase-noticias.sql</b> en Supabase → SQL Editor.</p>':'')+'<label for="news-title">Título</label><input id="news-title" type="text" maxlength="120" placeholder="Ej.: ¡Gran victoria de la +30!" '+(!newsSettingsAvailable?'disabled':'')+'><label for="news-category">Sección</label><select id="news-category" '+(!newsSettingsAvailable?'disabled':'')+'>'+categories.map(x=>'<option>'+x+'</option>').join('')+'</select><label for="news-date">Fecha</label><input id="news-date" type="date" value="'+todayValue+'" '+(!newsSettingsAvailable?'disabled':'')+'><label for="news-body">Texto de la publicación</label><textarea id="news-body" rows="4" maxlength="3000" placeholder="Contá la noticia, destacá al goleador, describí el partido..." '+(!newsSettingsAvailable?'disabled':'')+'></textarea><label for="news-media-upload">Fotos y/o videos</label><input id="news-media-upload" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple '+(!newsSettingsAvailable?'disabled':'')+'><small>Fotos JPG, PNG o WEBP hasta 10 MB. Videos MP4, WEBM o MOV hasta 100 MB cada uno.</small><button class="btn btn-gold" type="button" data-news-publish '+(!newsSettingsAvailable?'disabled':'')+'>PUBLICAR NOTICIA</button></div>':'';
+ const cards=posts.length?'<div class="news-list">'+posts.map(post=>'<article class="news-card"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+(isAdmin()?'<div class="news-card-actions"><button class="btn btn-danger btn-small" type="button" data-news-delete="'+esc(post.id)+'">Eliminar publicación</button></div>':'')+'</article>').join('')+'</div>':'<div class="panel news-empty"><h3>Todavía no hay noticias publicadas</h3><p class="muted">Acá vas a encontrar novedades, fotos, videos, goleadores y protagonistas de Torneo La Gambeta.</p></div>';
+ return sectionHead('NOTICIAS','La actualidad de La Gambeta, antes, durante y después de cada campeonato.')+editor+cards;
+}
+async function publishNewsPost(button){
+ if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
+ if(!newsSettingsAvailable)throw new Error('Primero ejecutá supabase-noticias.sql en Supabase.');
+ const title=$('#news-title')?.value.trim()||'',body=$('#news-body')?.value.trim()||'',category=$('#news-category')?.value||'Novedades',date=$('#news-date')?.value||'',files=Array.from($('#news-media-upload')?.files||[]);
+ if(!title)throw new Error('Escribí un título para la noticia.');
+ if(!date)throw new Error('Elegí la fecha de la publicación.');
+ const valid=files.every(f=>(/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=10*1024*1024)||(/^video\/(mp4|webm|quicktime)$/.test(f.type)&&f.size<=100*1024*1024));
+ if(!valid)throw new Error('Revisá los archivos: fotos hasta 10 MB y videos hasta 100 MB, en formatos compatibles.');
+ button.disabled=true;button.textContent='PUBLICANDO...';
+ const postId=crypto.randomUUID(),media=[],uploaded=[];
+ try{
+  for(const file of files){
+   const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'})[file.type];
+   const path='noticias/'+postId+'/'+crypto.randomUUID()+'.'+ext;
+   const up=await cloud.storage.from(NEWS_MEDIA_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error)throw up.error;
+   uploaded.push(path);
+   media.push({type:file.type.startsWith('video/')?'video':'image',url:cloud.storage.from(NEWS_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl});
+  }
+  const posts=(marketingConfig().newsPosts||[]).slice();
+  posts.unshift({id:postId,title,body,category,date,createdAt:new Date().toISOString(),media});
+  await persistMarketingSettings({newsPosts:posts});
+  view='noticias';render();toast('Noticia publicada correctamente.');
+ }catch(err){
+  if(uploaded.length)await cloud.storage.from(NEWS_MEDIA_BUCKET).remove(uploaded);
+  throw err;
+ }finally{button.disabled=false;button.textContent='PUBLICAR NOTICIA';}
+}
+async function deleteNewsPost(button){
+ if(!isAdmin()||!confirm('¿Eliminar esta publicación?'))return;
+ const id=button.dataset.newsDelete,posts=(marketingConfig().newsPosts||[]).slice(),post=posts.find(x=>x.id===id);
+ if(!post)return;
+ button.disabled=true;
+ try{
+  const paths=(post.media||[]).map(m=>{const marker='/object/public/'+NEWS_MEDIA_BUCKET+'/',pos=String(m.url||'').indexOf(marker);return pos<0?null:decodeURIComponent(String(m.url).slice(pos+marker.length));}).filter(Boolean);
+  if(paths.length){const removed=await cloud.storage.from(NEWS_MEDIA_BUCKET).remove(paths);if(removed.error)throw removed.error;}
+  await persistMarketingSettings({newsPosts:posts.filter(x=>x.id!==id)});
+  view='noticias';render();toast('Publicación eliminada.');
+ }catch(err){toast('No se pudo eliminar: '+(err.message||'revisá Supabase'));button.disabled=false;}
+}
+
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
  return `${sectionHead('Resumen del campeonato','Panel de seguimiento y gestión deportiva')}
@@ -46,9 +98,10 @@ function home(){
 
 
 
-const MARKETING_SETTINGS_ID='main',VENUE_PHOTO_BUCKET='venue-photos',VENUE_VIDEO_BUCKET='venue-videos';
-async function loadMarketingSettings(){if(!cloud)return;try{const r=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls,venue_video_urls,faq,prizes').eq('id',MARKETING_SETTINGS_ID).maybeSingle();if(r.error)throw r.error;if(r.data){const c=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};c.daysAndTimes=r.data.days_and_times||'A confirmar';c.venuePhotoUrls=Array.isArray(r.data.venue_photo_urls)?r.data.venue_photo_urls:[];c.venueVideoUrls=Array.isArray(r.data.venue_video_urls)?r.data.venue_video_urls:[];c.faq=Array.isArray(r.data.faq)?r.data.faq:[];c.prizes=r.data.prizes&&typeof r.data.prizes==='object'?r.data.prizes:{team:[],individual:[]};}}catch(err){console.warn('[La Gambeta] No se pudo cargar la configuración comercial.',err);}}
-async function persistMarketingSettings(data){if(!isAdmin()||!cloud)throw new Error('Función exclusiva del administrador.');const c=marketingConfig(),payload={id:MARKETING_SETTINGS_ID,days_and_times:data.days??c.daysAndTimes??'A confirmar',venue_photo_urls:data.photos??c.venuePhotoUrls??[],venue_video_urls:data.videos??c.venueVideoUrls??[],faq:data.faq??c.faq??[],prizes:data.prizes??c.prizes??{team:[],individual:[]},updated_at:new Date().toISOString()};const r=await cloud.from('marketing_settings').upsert(payload,{onConflict:'id'});if(r.error)throw r.error;const m=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};m.daysAndTimes=payload.days_and_times;m.venuePhotoUrls=payload.venue_photo_urls;m.venueVideoUrls=payload.venue_video_urls;m.faq=payload.faq;m.prizes=payload.prizes;renderMarketing();toast('Información comercial actualizada.');}
+const MARKETING_SETTINGS_ID='main',VENUE_PHOTO_BUCKET='venue-photos',VENUE_VIDEO_BUCKET='venue-videos',NEWS_MEDIA_BUCKET='news-media';
+let newsSettingsAvailable=false;
+async function loadMarketingSettings(){if(!cloud)return;try{const r=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls,venue_video_urls,faq,prizes,news_posts').eq('id',MARKETING_SETTINGS_ID).maybeSingle();if(r.error)throw r.error;newsSettingsAvailable=true;if(r.data){const c=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};c.daysAndTimes=r.data.days_and_times||'A confirmar';c.venuePhotoUrls=Array.isArray(r.data.venue_photo_urls)?r.data.venue_photo_urls:[];c.venueVideoUrls=Array.isArray(r.data.venue_video_urls)?r.data.venue_video_urls:[];c.faq=Array.isArray(r.data.faq)?r.data.faq:[];c.prizes=r.data.prizes&&typeof r.data.prizes==='object'?r.data.prizes:{team:[],individual:[]};c.newsPosts=Array.isArray(r.data.news_posts)?r.data.news_posts:[];}}catch(err){newsSettingsAvailable=false;console.warn('[La Gambeta] No se pudo cargar la configuración comercial o la columna news_posts todavía no está creada.',err);}}
+async function persistMarketingSettings(data){if(!isAdmin()||!cloud)throw new Error('Función exclusiva del administrador.');const c=marketingConfig(),payload={id:MARKETING_SETTINGS_ID,days_and_times:data.days??c.daysAndTimes??'A confirmar',venue_photo_urls:data.photos??c.venuePhotoUrls??[],venue_video_urls:data.videos??c.venueVideoUrls??[],faq:data.faq??c.faq??[],prizes:data.prizes??c.prizes??{team:[],individual:[]},news_posts:data.newsPosts??c.newsPosts??[],updated_at:new Date().toISOString()};const r=await cloud.from('marketing_settings').upsert(payload,{onConflict:'id'});if(r.error)throw r.error;const m=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};m.daysAndTimes=payload.days_and_times;m.venuePhotoUrls=payload.venue_photo_urls;m.venueVideoUrls=payload.venue_video_urls;m.faq=payload.faq;m.prizes=payload.prizes;m.newsPosts=payload.news_posts;renderMarketing();toast('Información comercial actualizada.');}
 async function saveMarketingContent(){const days=$('#venue-days-input')?.value.trim()||'A confirmar',faq=[];for(let i=0;i<8;i++){const q=$('#faq-q-'+i)?.value.trim()||'',a=$('#faq-a-'+i)?.value.trim()||'';if(q||a){if(!q||!a)throw Error('Completá la pregunta y la respuesta de cada fila que uses.');faq.push({question:q,answer:a});}}const prizes={team:($('#prize-team-input')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean),individual:($('#prize-individual-input')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean)};await persistMarketingSettings({days,faq,prizes});}
 async function uploadVenuePhotos(files){if(!isAdmin()||!cloud)return;const current=(marketingConfig().venuePhotoUrls||[]).slice(),selected=Array.from(files||[]);if(!selected.length)return;if(selected.some(f=>!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>10*1024*1024)){toast('Usá imágenes JPG, PNG o WEBP de hasta 10 MB cada una.');return;}const input=$('#venue-photo-upload');if(input)input.disabled=true;try{for(const file of selected){const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type],path='predio/'+crypto.randomUUID()+'.'+ext;const up=await cloud.storage.from(VENUE_PHOTO_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;current.push(cloud.storage.from(VENUE_PHOTO_BUCKET).getPublicUrl(path).data.publicUrl);}await persistMarketingSettings({photos:current});}catch(err){console.error(err);toast('No se pudieron subir las fotos: '+(err.message||'revisá Supabase'));}finally{if(input){input.disabled=false;input.value='';}}}
 async function uploadVenueVideos(files){if(!isAdmin()||!cloud)return;const current=(marketingConfig().venueVideoUrls||[]).slice(),selected=Array.from(files||[]);if(!selected.length)return;if(selected.some(f=>!/^video\/(mp4|webm|quicktime)$/.test(f.type)||f.size>50*1024*1024)){toast('Usá videos MP4, WEBM o MOV de hasta 50 MB cada uno.');return;}const input=$('#venue-video-upload');if(input)input.disabled=true;try{for(const file of selected){const ext=({'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'})[file.type],path='predio/'+crypto.randomUUID()+'.'+ext;const up=await cloud.storage.from(VENUE_VIDEO_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error;current.push(cloud.storage.from(VENUE_VIDEO_BUCKET).getPublicUrl(path).data.publicUrl);}await persistMarketingSettings({videos:current});}catch(err){console.error(err);toast('No se pudieron subir los videos: '+(err.message||'revisá Supabase'));}finally{if(input){input.disabled=false;input.value='';}}}
@@ -402,7 +455,7 @@ async function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
  if(a==='add-fair')fairForm();if(a==='add-sanction')sanctionForm();if(a==='delegates')delegateForm();
 }
 $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render();}});
-document.addEventListener('click',e=>{let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
+document.addEventListener('click',e=>{const publish=e.target.closest('[data-news-publish]');if(publish){publishNewsPost(publish).catch(err=>toast(err.message||'No se pudo publicar la noticia.'));return;}const removeNews=e.target.closest('[data-news-delete]');if(removeNews){deleteNewsPost(removeNews);return;}let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
 // El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
