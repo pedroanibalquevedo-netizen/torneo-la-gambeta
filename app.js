@@ -69,7 +69,7 @@ async function publishNewsPost(button){
  if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
  if(!newsSettingsAvailable)throw new Error('Primero ejecutá supabase-noticias.sql en Supabase.');
  const form=$('#news-publish-form');if(!form)throw new Error('No encuentro el formulario de publicación. Volvé a entrar en Noticias.');
- const title=$('#news-title')?.value.trim()||'',body=$('#news-body')?.value.trim()||'',category=$('#news-category')?.value||'Novedades',date=$('#news-date')?.value||'',files=Array.from($('#news-media-upload')?.files||[]),status=$('#news-publish-status');
+ const title=form.querySelector('[name="title"]')?.value.trim()||'',body=form.querySelector('[name="body"]')?.value.trim()||'',category=form.querySelector('[name="category"]')?.value||'Novedades',date=form.querySelector('[name="date"]')?.value||'',files=Array.from(form.querySelector('[name="media"]')?.files||[]),status=form.querySelector('#news-publish-status');
  if(status)status.textContent='';
  if(!title)throw new Error('Escribí un título para la noticia.');
  if(!date)throw new Error('Elegí la fecha de la publicación.');
