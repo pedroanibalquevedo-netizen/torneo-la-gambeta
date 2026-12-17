@@ -235,3 +235,29 @@ body.media-viewer-open{overflow:hidden}
 /* v78: escritura de noticias mediante cuadro de texto nativo del dispositivo */
 .news-write-button{width:100%;min-height:46px;text-align:left;touch-action:manipulation}
 .news-field-preview{min-height:34px;margin:0;padding:9px 11px;border:1px solid #554522;border-radius:7px;background:#090909;color:#f5f1e7;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+
+
+/* v83: asegurar escritura táctil en el editor de noticias */
+#content .news-admin,
+#content .news-admin *{pointer-events:auto!important}
+#content .news-admin input:not([type=file]),
+#content .news-admin textarea,
+#content .news-admin select{
+ display:block!important;
+ position:relative!important;
+ z-index:30!important;
+ width:100%!important;
+ min-height:46px!important;
+ opacity:1!important;
+ visibility:visible!important;
+ color:#fff!important;
+ background:#090909!important;
+ -webkit-user-select:text!important;
+ user-select:text!important;
+ -webkit-appearance:auto!important;
+ appearance:auto!important;
+ touch-action: manipulation!important;
+ caret-color:#f3d27a!important;
+}
+#content .news-admin textarea{min-height:150px!important;resize:vertical!important}
+#content .news-admin label{position:relative!important;z-index:29!important;pointer-events:auto!important}
