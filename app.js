@@ -71,20 +71,28 @@ async function publishNewsPost(button){
  }finally{button.disabled=false;button.textContent='PUBLICAR NOTICIA';}
 }
 function editNewsPost(button){
- if(!isAdmin())return;
- const id=button.dataset.newsEdit,posts=(marketingConfig().newsPosts||[]).slice(),post=posts.find(x=>x.id===id);
- if(!post)return;
+ if(!isAdmin()){toast('Ingresá como administrador para editar noticias.');return;}
+ const id=button.dataset.newsEdit,post=(marketingConfig().newsPosts||[]).find(x=>x.id===id);
+ if(!post){toast('No encontré esa publicación. Actualizá la página e intentá otra vez.');return;}
+ const actions=button.closest('.news-card-actions');
+ if(!actions)return;
  const categories=['Actualidad','Partidos','Goleadores','Figuras','Equipos','Novedades'];
- $('#edit-body').innerHTML='<p class="eyebrow">ADMINISTRAR NOTICIA</p><h2>Editar publicación</h2><label>Título<input id="news-edit-title" maxlength="120" value="'+esc(post.title||'')+'" required></label><label>Sección<select id="news-edit-category">'+categories.map(x=>'<option value="'+x+'" '+(x===(post.category||'Novedades')?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Fecha<input id="news-edit-date" type="date" value="'+esc(post.date||'')+'" required></label><label>Texto<textarea id="news-edit-body" rows="5" maxlength="3000">'+esc(post.body||'')+'</textarea></label><p class="muted">Las fotos y videos actuales se conservan. Para cambiarlos, por ahora podés eliminar la publicación y crearla nuevamente.</p>';
- editAction=async()=>{
-  const title=$('#news-edit-title')?.value.trim()||'',date=$('#news-edit-date')?.value||'';
-  if(!title)throw new Error('Escribí un título para la noticia.');
-  if(!date)throw new Error('Elegí la fecha de la publicación.');
-  const updated=posts.map(x=>x.id===id?{...x,title,category:$('#news-edit-category')?.value||'Novedades',date,body:$('#news-edit-body')?.value.trim()||''}:x);
-  await persistMarketingSettings({newsPosts:updated});
-  view='noticias';render();
- };
- $('#edit-dialog').showModal();
+ actions.outerHTML='<div class="news-inline-editor"><h4>EDITAR NOTICIA</h4><label>Título<input data-news-field="title" maxlength="120" value="'+esc(post.title||'')+'"></label><label>Sección<select data-news-field="category">'+categories.map(x=>'<option value="'+x+'" '+(x===(post.category||'Novedades')?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Fecha<input data-news-field="date" type="date" value="'+esc(post.date||'')+'"></label><label>Texto<textarea data-news-field="body" rows="5" maxlength="3000">'+esc(post.body||'')+'</textarea></label><div class="actions"><button class="btn btn-gold btn-small" type="button" data-news-save="'+esc(id)+'">GUARDAR CAMBIOS</button><button class="btn btn-ghost btn-small" type="button" data-news-cancel>CANCELAR</button></div><small>Las fotos y videos de esta publicación se mantienen.</small></div>';
+}
+async function saveNewsEdit(button){
+ if(!isAdmin())throw new Error('Ingresá como administrador.');
+ const card=button.closest('.news-card'),id=button.dataset.newsSave;
+ const title=card?.querySelector('[data-news-field="title"]')?.value.trim()||'';
+ const date=card?.querySelector('[data-news-field="date"]')?.value||'';
+ if(!title)throw new Error('Escribí un título para la noticia.');
+ if(!date)throw new Error('Elegí una fecha para la noticia.');
+ const category=card.querySelector('[data-news-field="category"]')?.value||'Novedades';
+ const body=card.querySelector('[data-news-field="body"]')?.value.trim()||'';
+ const posts=(marketingConfig().newsPosts||[]).map(p=>p.id===id?{...p,title,category,date,body}:p);
+ if(!posts.some(p=>p.id===id))throw new Error('La noticia ya no está disponible. Actualizá la página.');
+ button.disabled=true;button.textContent='GUARDANDO...';
+ try{await persistMarketingSettings({newsPosts:posts});view='noticias';render();toast('Noticia actualizada correctamente.');}
+ catch(err){button.disabled=false;button.textContent='GUARDAR CAMBIOS';throw err;}
 }
 async function deleteNewsPost(button){
  if(!isAdmin()||!confirm('¿Eliminar esta publicación?'))return;
@@ -477,7 +485,7 @@ async function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
  if(a==='add-fair')fairForm();if(a==='add-sanction')sanctionForm();if(a==='delegates')delegateForm();
 }
 $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render();}});
-document.addEventListener('click',e=>{const publish=e.target.closest('[data-news-publish]');if(publish){publishNewsPost(publish).catch(err=>toast(err.message||'No se pudo publicar la noticia.'));return;}const editNews=e.target.closest('[data-news-edit]');if(editNews){editNewsPost(editNews);return;}const removeNews=e.target.closest('[data-news-delete]');if(removeNews){deleteNewsPost(removeNews);return;}let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
+document.addEventListener('click',e=>{const publish=e.target.closest('[data-news-publish]');if(publish){publishNewsPost(publish).catch(err=>toast(err.message||'No se pudo publicar la noticia.'));return;}const saveNews=e.target.closest('[data-news-save]');if(saveNews){saveNewsEdit(saveNews).catch(err=>toast('No se pudo guardar: '+(err.message||'revisá la conexión')));return;}const cancelNews=e.target.closest('[data-news-cancel]');if(cancelNews){view='noticias';render();return;}const editNews=e.target.closest('[data-news-edit]');if(editNews){editNewsPost(editNews);return;}const removeNews=e.target.closest('[data-news-delete]');if(removeNews){deleteNewsPost(removeNews);return;}let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
 // El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
