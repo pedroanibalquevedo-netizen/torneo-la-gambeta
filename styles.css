@@ -231,3 +231,7 @@ body.media-viewer-open{overflow:hidden}
 .news-publish-status:empty{display:none}
 .news-admin button[type=submit]{width:100%;min-height:48px;touch-action:manipulation}
 .news-admin input,.news-admin select,.news-admin textarea{touch-action:manipulation;user-select:text;-webkit-user-select:text}
+
+/* v78: escritura de noticias mediante cuadro de texto nativo del dispositivo */
+.news-write-button{width:100%;min-height:46px;text-align:left;touch-action:manipulation}
+.news-field-preview{min-height:34px;margin:0;padding:9px 11px;border:1px solid #554522;border-radius:7px;background:#090909;color:#f5f1e7;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
