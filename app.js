@@ -68,16 +68,16 @@ window.writeNewsField=function(field){
 async function publishNewsPost(button){
  if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
  if(!newsSettingsAvailable)throw new Error('Primero ejecutá supabase-noticias.sql en Supabase.');
- const dialog=button?.closest('#news-publish-dialog')||document.getElementById('news-publish-dialog');
- const form=button?.closest('form')||dialog?.querySelector('#news-publish-form');if(!form)throw new Error('No encuentro el formulario de publicación. Cerrá y volvé a abrir Redactar noticia.');
- const titleField=form.elements.namedItem('title')||dialog?.querySelector('#news-title');
- const bodyField=form.elements.namedItem('body')||dialog?.querySelector('#news-body');
- const categoryField=form.elements.namedItem('category')||dialog?.querySelector('#news-category');
- const dateField=form.elements.namedItem('date')||dialog?.querySelector('#news-date');
- const mediaField=form.elements.namedItem('media')||dialog?.querySelector('#news-media-upload');
- const title=String(titleField?.value||'').trim(),body=String(bodyField?.value||'').trim(),category=categoryField?.value||'Novedades',date=dateField?.value||'',files=Array.from(mediaField?.files||[]),status=dialog?.querySelector('#news-publish-status');
+ const dialog=button?.closest('dialog#news-publish-dialog')||document.getElementById('news-publish-dialog');
+ const form=button?.form||button?.closest('form')||dialog?.querySelector('form#news-publish-form');if(!form)throw new Error('No encuentro el formulario de publicación. Cerrá y volvé a abrir Redactar noticia.');
+ const titleField=form.querySelector('input#news-title[name="title"]');
+ const bodyField=form.querySelector('textarea#news-body[name="body"]');
+ const categoryField=form.querySelector('select#news-category[name="category"]');
+ const dateField=form.querySelector('input#news-date[name="date"]');
+ const mediaField=form.querySelector('input#news-media-upload[name="media"]');
+ const title=String(titleField?.value??'').trim(),body=String(bodyField?.value??'').trim(),category=categoryField?.value||'Novedades',date=dateField?.value||'',files=Array.from(mediaField?.files||[]),status=dialog?.querySelector('#news-publish-status');
  if(status)status.textContent='';
- if(!title)throw new Error('Escribí un título para la noticia.');
+ if(!title)throw new Error('No estoy pudiendo leer el título del formulario. Campo encontrado: '+Boolean(titleField)+'. Valor detectado: '+JSON.stringify(titleField?.value??null)+'.');
  if(!date)throw new Error('Elegí la fecha de la publicación.');
  const valid=files.every(f=>(/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=10*1024*1024)||(/^video\/(mp4|webm|quicktime)$/.test(f.type)&&f.size<=100*1024*1024));
  if(!valid)throw new Error('Revisá los archivos: fotos hasta 10 MB y videos hasta 100 MB, en formatos compatibles.');
