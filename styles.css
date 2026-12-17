@@ -180,3 +180,11 @@ body.media-viewer-open{overflow:hidden}
 .faq-section .faq-answer{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;max-height:none!important;overflow:visible!important}
 .faq-section .faq-answer[hidden]{display:block!important}
 .faq-section .faq-answer p{display:block!important;visibility:visible!important;opacity:1!important;color:#f1eee7!important}
+
+/* v70: campos de premios siempre interactivos en móvil y escritorio */
+#marketing-content .marketing-admin-editor,
+#marketing-content .marketing-admin-editor label,
+#marketing-content .marketing-admin-editor textarea,
+#marketing-content #prize-team-input,
+#marketing-content #prize-individual-input{position:relative!important;z-index:2!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;}
+#marketing-content .marketing-admin-editor textarea{display:block!important;width:100%!important;min-height:112px!important;resize:vertical!important;touch-action:pan-y!important;user-select:text!important;-webkit-user-select:text!important;-webkit-appearance:none!important;appearance:none!important;cursor:text!important;}
