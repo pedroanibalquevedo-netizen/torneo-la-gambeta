@@ -188,3 +188,6 @@ body.media-viewer-open{overflow:hidden}
 #marketing-content #prize-team-input,
 #marketing-content #prize-individual-input{position:relative!important;z-index:2!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;}
 #marketing-content .marketing-admin-editor textarea{display:block!important;width:100%!important;min-height:112px!important;resize:vertical!important;touch-action:pan-y!important;user-select:text!important;-webkit-user-select:text!important;-webkit-appearance:none!important;appearance:none!important;cursor:text!important;}
+
+/* v71: editor de premios por diálogo nativo, sin campos de texto embebidos */
+.prize-admin-group{display:grid;gap:9px;padding:12px;border:1px solid #554522;border-radius:8px;background:#100e0a}.prize-admin-group>b{color:#f0cc70}.prize-admin-list{display:grid;gap:7px;margin:0;padding-left:18px}.prize-admin-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#eee;font-size:13px}
