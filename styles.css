@@ -261,3 +261,12 @@ body.media-viewer-open{overflow:hidden}
 }
 #content .news-admin textarea{min-height:150px!important;resize:vertical!important}
 #content .news-admin label{position:relative!important;z-index:29!important;pointer-events:auto!important}
+
+/* v84: editor de noticias en diálogo nativo para foco y teclado móvil */
+.news-publish-dialog{width:min(560px,calc(100% - 20px));max-width:560px;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding:0;inset:0;margin:auto}
+.news-publish-dialog[open]{display:block}
+.news-publish-dialog .dialog-card{width:100%;padding:24px 18px 18px;display:grid;gap:10px}
+.news-publish-dialog .dialog-close{position:sticky;top:0;justify-self:end;margin-bottom:-42px;z-index:5}
+.news-publish-dialog input,.news-publish-dialog textarea,.news-publish-dialog select{display:block;width:100%;min-height:48px;padding:12px;font-size:16px;line-height:1.4;touch-action:manipulation;pointer-events:auto;user-select:text;-webkit-user-select:text}
+.news-publish-dialog textarea{min-height:140px}
+.news-publish-dialog label{display:grid;gap:6px;padding-right:34px}
