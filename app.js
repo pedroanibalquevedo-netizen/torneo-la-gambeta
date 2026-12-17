@@ -39,7 +39,7 @@ function newsView(){
  const categories=['Actualidad','Partidos','Goleadores','Figuras','Equipos','Novedades'];
  const today=new Date(),todayValue=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
  const editor=isAdmin()?'<div class="news-admin panel"><h3>PUBLICAR NOTICIA</h3>'+(!newsSettingsAvailable?'<p class="news-warning">Para activar las publicaciones, primero ejecutá el archivo <b>supabase-noticias.sql</b> en Supabase → SQL Editor.</p>':'')+'<label for="news-title">Título</label><input id="news-title" type="text" maxlength="120" placeholder="Ej.: ¡Gran victoria de la +30!" '+(!newsSettingsAvailable?'disabled':'')+'><label for="news-category">Sección</label><select id="news-category" '+(!newsSettingsAvailable?'disabled':'')+'>'+categories.map(x=>'<option>'+x+'</option>').join('')+'</select><label for="news-date">Fecha</label><input id="news-date" type="date" value="'+todayValue+'" '+(!newsSettingsAvailable?'disabled':'')+'><label for="news-body">Texto de la publicación</label><textarea id="news-body" rows="4" maxlength="3000" placeholder="Contá la noticia, destacá al goleador, describí el partido..." '+(!newsSettingsAvailable?'disabled':'')+'></textarea><label for="news-media-upload">Fotos y/o videos</label><input id="news-media-upload" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple '+(!newsSettingsAvailable?'disabled':'')+'><small>Fotos JPG, PNG o WEBP hasta 10 MB. Videos MP4, WEBM o MOV hasta 100 MB cada uno.</small><button class="btn btn-gold" type="button" data-news-publish '+(!newsSettingsAvailable?'disabled':'')+'>PUBLICAR NOTICIA</button></div>':'';
- const cards=posts.length?'<div class="news-list">'+posts.map(post=>'<article class="news-card"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+(isAdmin()?'<div class="news-card-actions"><button class="btn btn-danger btn-small" type="button" data-news-delete="'+esc(post.id)+'">Eliminar publicación</button></div>':'')+'</article>').join('')+'</div>':'<div class="panel news-empty"><h3>Todavía no hay noticias publicadas</h3><p class="muted">Acá vas a encontrar novedades, fotos, videos, goleadores y protagonistas de Torneo La Gambeta.</p></div>';
+ const cards=posts.length?'<div class="news-list">'+posts.map(post=>'<article class="news-card"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+(isAdmin()?'<div class="news-card-actions"><button class="btn btn-gold btn-small" type="button" data-news-edit="'+esc(post.id)+'">Editar noticia</button><button class="btn btn-danger btn-small" type="button" data-news-delete="'+esc(post.id)+'">Eliminar publicación</button></div>':'')+'</article>').join('')+'</div>':'<div class="panel news-empty"><h3>Todavía no hay noticias publicadas</h3><p class="muted">Acá vas a encontrar novedades, fotos, videos, goleadores y protagonistas de Torneo La Gambeta.</p></div>';
  return sectionHead('NOTICIAS','La actualidad de La Gambeta, antes, durante y después de cada campeonato.')+editor+cards;
 }
 async function publishNewsPost(button){
@@ -70,6 +70,22 @@ async function publishNewsPost(button){
   throw err;
  }finally{button.disabled=false;button.textContent='PUBLICAR NOTICIA';}
 }
+function editNewsPost(button){
+ if(!isAdmin())return;
+ const id=button.dataset.newsEdit,posts=(marketingConfig().newsPosts||[]).slice(),post=posts.find(x=>x.id===id);
+ if(!post)return;
+ const categories=['Actualidad','Partidos','Goleadores','Figuras','Equipos','Novedades'];
+ $('#edit-body').innerHTML='<p class="eyebrow">ADMINISTRAR NOTICIA</p><h2>Editar publicación</h2><label>Título<input id="news-edit-title" maxlength="120" value="'+esc(post.title||'')+'" required></label><label>Sección<select id="news-edit-category">'+categories.map(x=>'<option value="'+x+'" '+(x===(post.category||'Novedades')?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Fecha<input id="news-edit-date" type="date" value="'+esc(post.date||'')+'" required></label><label>Texto<textarea id="news-edit-body" rows="5" maxlength="3000">'+esc(post.body||'')+'</textarea></label><p class="muted">Las fotos y videos actuales se conservan. Para cambiarlos, por ahora podés eliminar la publicación y crearla nuevamente.</p>';
+ editAction=async()=>{
+  const title=$('#news-edit-title')?.value.trim()||'',date=$('#news-edit-date')?.value||'';
+  if(!title)throw new Error('Escribí un título para la noticia.');
+  if(!date)throw new Error('Elegí la fecha de la publicación.');
+  const updated=posts.map(x=>x.id===id?{...x,title,category:$('#news-edit-category')?.value||'Novedades',date,body:$('#news-edit-body')?.value.trim()||''}:x);
+  await persistMarketingSettings({newsPosts:updated});
+  view='noticias';render();
+ };
+ $('#edit-dialog').showModal();
+}
 async function deleteNewsPost(button){
  if(!isAdmin()||!confirm('¿Eliminar esta publicación?'))return;
  const id=button.dataset.newsDelete,posts=(marketingConfig().newsPosts||[]).slice(),post=posts.find(x=>x.id===id);
@@ -83,6 +99,12 @@ async function deleteNewsPost(button){
  }catch(err){toast('No se pudo eliminar: '+(err.message||'revisá Supabase'));button.disabled=false;}
 }
 
+function homeNewsPreview(){
+ const posts=(marketingConfig().newsPosts||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||''))).slice(0,3);
+ if(!posts.length)return '';
+ return '<section class="home-news">'+sectionHead('ÚLTIMAS NOTICIAS','Novedades, fotos y protagonistas de Torneo La Gambeta.')+'<div class="news-list">'+posts.map(post=>'<article class="news-card"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.slice(0,3).map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+'</article>').join('')+'</div><div class="actions"><button class="btn btn-gold" type="button" data-view="noticias">VER TODAS LAS NOTICIAS</button></div></section>';
+}
+
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
  return `${sectionHead('Resumen del campeonato','Panel de seguimiento y gestión deportiva')}
@@ -92,7 +114,7 @@ function home(){
  <div class="panel"><h3>Acceso público</h3><p class="muted">Fixture, posiciones, resultados y estadísticas se pueden consultar sin iniciar sesión. Solo la organización puede modificar los datos.</p></div>
  </div>
  <div class="panel"><h3>Seguí el campeonato</h3><p class="muted">Consultá equipos, fixture, tabla de posiciones, goleadores, valla menos vencida y disciplina.</p>${isAdmin()?'<div class="actions"><button class="btn btn-gold" data-act="add-team">+ Cargar equipo</button><button class="btn btn-ghost" data-act="generate">Generar fixture</button></div>':''}</div>
- ${refereesHome()}`;
+ ${refereesHome()}${homeNewsPreview()}`;
 }
 
 
@@ -455,7 +477,7 @@ async function handleAction(b){let a=b.dataset.act,id=b.dataset.id;
  if(a==='add-fair')fairForm();if(a==='add-sanction')sanctionForm();if(a==='delegates')delegateForm();
 }
 $('#tabs').addEventListener('click',e=>{let b=e.target.closest('[data-view]');if(b){view=b.dataset.view;render();}});
-document.addEventListener('click',e=>{const publish=e.target.closest('[data-news-publish]');if(publish){publishNewsPost(publish).catch(err=>toast(err.message||'No se pudo publicar la noticia.'));return;}const removeNews=e.target.closest('[data-news-delete]');if(removeNews){deleteNewsPost(removeNews);return;}let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
+document.addEventListener('click',e=>{const publish=e.target.closest('[data-news-publish]');if(publish){publishNewsPost(publish).catch(err=>toast(err.message||'No se pudo publicar la noticia.'));return;}const editNews=e.target.closest('[data-news-edit]');if(editNews){editNewsPost(editNews);return;}const removeNews=e.target.closest('[data-news-delete]');if(removeNews){deleteNewsPost(removeNews);return;}let sv=e.target.closest('[data-sanction-serve]');if(sv){serveSanction(sv.dataset.sanctionServe);return;}let sd=e.target.closest('[data-sanction-delete]');if(sd){deleteSanction(sd.dataset.sanctionDelete);return;}let h=e.target.closest('[data-history]');if(h){teamDisciplineHistory(h.dataset.history);return;}let b=e.target.closest('[data-act]');if(b){if(!isAdmin()){toast('Solo el organizador puede modificar datos');return;}handleAction(b);}let v=e.target.closest('[data-view]');if(v&&!v.classList.contains('tab')){view=v.dataset.view;render();}if(e.target.matches('[data-close]'))e.target.closest('dialog').close();});
 // El acceso local de demostración fue retirado: el ingreso se gestiona exclusivamente con Supabase.
 $('#logout').onclick=()=>{db.session=null;save();toast('Sesión cerrada');};
 $('#edit-form').onsubmit=async e=>{e.preventDefault();try{await editAction?.();if(keepEditOpen){keepEditOpen=false;matchCardsForm(matchCardsMatch);toast('Tarjeta guardada. Podés cargar otra.');}else{$('#edit-dialog').close();toast('Cambios guardados');}}catch(err){keepEditOpen=false;toast(err.message||'No se pudo guardar');}};
