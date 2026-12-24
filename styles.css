@@ -270,3 +270,6 @@ body.media-viewer-open{overflow:hidden}
 .news-publish-dialog input,.news-publish-dialog textarea,.news-publish-dialog select{display:block;width:100%;min-height:48px;padding:12px;font-size:16px;line-height:1.4;touch-action:manipulation;pointer-events:auto;user-select:text;-webkit-user-select:text}
 .news-publish-dialog textarea{min-height:140px}
 .news-publish-dialog label{display:grid;gap:6px;padding-right:34px}
+
+/* v90: contenido social integrado en noticias */
+.news-instagram{display:flex;justify-content:center;overflow:hidden;margin:14px auto;max-width:540px}.news-instagram .instagram-media{width:100%!important;min-width:0!important;max-width:540px!important;margin:0 auto!important}.news-share-row{display:flex;justify-content:flex-end;margin-top:10px}.news-share-row .btn{min-height:38px}
