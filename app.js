@@ -244,7 +244,7 @@ function marketingConfig(){return window.GAMBETA_MARKETING||{};}
 function moneyLabel(value){if(value===null||value===undefined||value==='')return 'A confirmar';const n=Number(value);return Number.isFinite(n)?new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n):String(value);}
 function whatsappUrl(){const c=marketingConfig(),number=String(c.whatsappNumber||'').replace(/\D/g,'');return number?'https://wa.me/'+number+'?text='+encodeURIComponent(c.whatsappMessage||'¡Hola! Quiero recibir información para inscribir a mi equipo en el Torneo La Gambeta'):'';}
 function renderMarketing(){
- const c=marketingConfig(),promo=c.promo||{},wa=whatsappUrl(),endDate=promo.endDate||'2026-12-20';
+ const c=marketingConfig(),promo=c.promo||{},wa=whatsappUrl(),endDate=promo.endDate||'2026-12-31';
  const promoStillValid=!!promo.enabled&&Date.now()<=new Date(endDate+'T23:59:59').getTime();
  const discountPercent=Number(promo.discountPercent||25);
  const promotionalPrice=promo.promotionalPrice!==null&&promo.promotionalPrice!==undefined&&promo.promotionalPrice!==''?promo.promotionalPrice:(promo.regularPrice!==null&&promo.regularPrice!==undefined&&promo.regularPrice!==''?Number(promo.regularPrice)*(1-discountPercent/100):null);
