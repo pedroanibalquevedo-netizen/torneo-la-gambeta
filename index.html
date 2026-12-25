@@ -66,7 +66,7 @@
     </form>
   </dialog>
   <div id="toast" class="toast"></div>
-  <script src="marketing-config.js?v=2"></script>
+  <script src="marketing-config.js?v=3"></script>
   <a id="floating-whatsapp" class="floating-whatsapp is-disabled" href="#contacto-pendiente" aria-label="WhatsApp pendiente de confirmar">WhatsApp</a>
   <script>
     (function () {
@@ -81,7 +81,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=91';
+        app.src = 'app.js?v=92';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
