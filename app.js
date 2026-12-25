@@ -22,7 +22,7 @@ function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-s
 function render(){
  nav();summary();renderMarketing();$('#sponsors-slot').innerHTML=sponsorsHome();
  const c=$('#content');
- if(view==='inicio') c.innerHTML=home();
+ if(view==='inicio'){c.innerHTML=home();processInstagramEmbeds();bindNewsCarousel();}
  if(view==='equipos') c.innerHTML=teamsView();
  if(view==='fixture') c.innerHTML=fixtureView();
  if(view==='tabla') c.innerHTML=tableView();
@@ -186,7 +186,8 @@ async function deleteNewsPost(button){
 function homeNewsPreview(){
  const posts=(marketingConfig().newsPosts||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||''))).slice(0,3);
  if(!posts.length)return '';
- return '<section class="home-news">'+sectionHead('ÚLTIMAS NOTICIAS','Novedades, fotos y protagonistas de Torneo La Gambeta.')+'<div class="news-list">'+posts.map(post=>'<article class="news-card"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.slice(0,3).map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+'</article>').join('')+'</div><div class="actions"><button class="btn btn-gold" type="button" data-view="noticias">VER TODAS LAS NOTICIAS</button></div></section>';
+ const cards=posts.map((post,i)=>'<article class="news-card news-slide" id="noticia-'+esc(post.id||'')+'"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.slice(0,3).map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+(post.instagramUrl?instagramEmbedMarkup(post.instagramUrl):'')+'<div class="news-share-row"><button class="btn btn-ghost" type="button" onclick="shareNewsPost(this)">COMPARTIR</button></div></article>').join('');
+ return '<section class="home-news">'+sectionHead('ÚLTIMAS NOTICIAS','Novedades, fotos y protagonistas de Torneo La Gambeta.')+'<div class="news-carousel-shell"><button class="news-carousel-arrow news-carousel-prev" type="button" aria-label="Anterior" onclick="moveNewsCarousel(-1)">‹</button><div class="news-carousel" id="news-carousel"><div class="news-track">'+cards+'</div></div><button class="news-carousel-arrow news-carousel-next" type="button" aria-label="Siguiente" onclick="moveNewsCarousel(1)">›</button></div><div class="news-carousel-footer"><span id="news-carousel-counter">1 / '+posts.length+'</span><div class="news-carousel-dots">'+posts.map((post,i)=>'<button type="button" aria-label="Ir a publicación '+(i+1)+'" class="'+(i===0?'active':'')+'" onclick="goToNewsSlide('+i+')"></button>').join('')+'</div></div><div class="actions"><button class="btn btn-gold" type="button" data-view="noticias">VER TODAS LAS NOTICIAS</button></div></section>';
 }
 
 function home(){
