@@ -365,10 +365,41 @@ function teamsView(){
  let cards=teams.map(t=>`<div class="panel team-card">${img(t.logo,'team-logo')}<div style="flex:1"><div class="team-name">${esc(t.name)}</div><div class="muted">${esc(t.delegate||'Delegado no asignado')} · ${t.players?.length||0} jugadores</div></div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-team" data-id="${t.id}">Editar</button><button class="btn btn-danger btn-small" data-act="delete-team" data-id="${t.id}">Quitar</button></div>`:''}</div>`).join('');
  return `${sectionHead('Equipos','Clubes y planteles participantes',adminBtn('+ Agregar equipo','add-team'))}${cards||'<div class="empty"><b>No hay equipos cargados</b>El organizador podrá agregar los participantes desde su acceso.</div>'}`;
 }
+async function downloadFixturePng(round=null){
+ const matches=db.matches.filter(m=>round===null||Number(m.round)===Number(round)).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||''))||teamName(a.home).localeCompare(teamName(b.home)));
+ if(!matches.length){toast('No hay partidos para exportar.');return;}
+ const rounds=[...new Set(matches.map(m=>m.round))].sort((a,b)=>a-b),width=1400,pad=76,headerH=310,rowH=112,roundH=76,footerH=110,height=pad+headerH+matches.length*rowH+rounds.length*roundH+footerH;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
+ const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#17140d');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+ ctx.strokeStyle='rgba(217,170,50,.2)';ctx.lineWidth=2;ctx.strokeRect(28,28,width-56,height-56);
+ ctx.fillStyle='rgba(217,170,50,.045)';ctx.beginPath();ctx.arc(width/2,height*.53,420,0,Math.PI*2);ctx.fill();
+ ctx.textAlign='left';ctx.fillStyle='#f0ca67';ctx.font='800 28px Arial';ctx.fillText('TORNEO LA GAMBETA',pad,pad+24);
+ ctx.fillStyle='#f6f5f1';ctx.font='900 78px Impact,Arial';ctx.fillText(round===null?'FIXTURE GENERAL':'FIXTURE · FECHA '+round,pad,pad+112);
+ ctx.fillStyle='#aaa69c';ctx.font='500 26px Arial';ctx.fillText(String(db.season||'TORNEO DE FÚTBOL 9').toUpperCase(),pad,pad+164);
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,pad+194,190,7);ctx.fillStyle='#aaa69c';ctx.font='500 21px Arial';ctx.fillText(matches.length+' PARTIDOS  ·  '+rounds.length+' '+(rounds.length===1?'FECHA':'FECHAS'),pad,pad+246);
+ let y=pad+headerH;const logo=new Image();logo.src='logo.webp';
+ try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject;});ctx.save();ctx.globalAlpha=.10;ctx.drawImage(logo,width-330,pad+10,220,220);ctx.restore();}catch(_){}
+ for(const r of rounds){
+  ctx.fillStyle='#d9aa32';ctx.fillRect(pad,y,width-pad*2,54);ctx.fillStyle='#17120a';ctx.font='900 29px Impact,Arial';ctx.textAlign='left';ctx.fillText('FECHA '+r,pad+22,y+37);
+  ctx.textAlign='right';ctx.font='700 17px Arial';ctx.fillText(matches.filter(m=>Number(m.round)===Number(r)).length+' PARTIDOS',width-pad-22,y+34);y+=roundH;
+  for(const m of matches.filter(m=>Number(m.round)===Number(r))){
+   ctx.fillStyle='#151515';ctx.fillRect(pad,y,width-pad*2,rowH-12);ctx.strokeStyle='rgba(217,170,50,.22)';ctx.lineWidth=1;ctx.strokeRect(pad,y,width-pad*2,rowH-12);
+   ctx.textAlign='right';ctx.fillStyle='#aaa69c';ctx.font='500 17px Arial';ctx.fillText([m.date,m.time].filter(Boolean).join(' · ')||'DÍA Y HORARIO A CONFIRMAR',width-pad-22,y+34);
+   ctx.textAlign='left';ctx.fillStyle='#f6f5f1';ctx.font='800 27px Arial';ctx.fillText(teamName(m.home),pad+22,y+76);
+   ctx.textAlign='center';ctx.fillStyle='#f0ca67';ctx.font='900 25px Impact,Arial';ctx.fillText(m.status==='jugado'?(m.hg+'  -  '+m.ag):'VS',width/2,y+76);
+   ctx.textAlign='right';ctx.fillStyle='#f6f5f1';ctx.font='800 27px Arial';ctx.fillText(teamName(m.away),width-pad-22,y+76);
+   if(m.referee||m.note){ctx.textAlign='left';ctx.fillStyle='#aaa69c';ctx.font='500 14px Arial';ctx.fillText([m.referee?'Árbitro: '+m.referee:'',m.note||''].filter(Boolean).join('  ·  '),pad+22,y+96);}
+   y+=rowH;
+  }
+ }
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,height-pad-54,width-pad*2,2);ctx.textAlign='left';ctx.fillStyle='#aaa69c';ctx.font='600 17px Arial';ctx.fillText('TORNEO LA GAMBETA  ·  FÚTBOL 9 · LA PLATA',pad,height-pad-20);ctx.textAlign='right';ctx.fillText('LA PASIÓN SE JUEGA EN EQUIPO',width-pad,height-pad-20);
+ canvas.toBlob(blob=>{if(!blob){toast('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='la-gambeta-fixture-'+(round===null?'general':'fecha-'+round)+'.png';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Imagen PNG descargada.');},'image/png');
+}
 function fixtureView(){
- let rounds=[...new Set(db.matches.map(m=>m.round))].sort((a,b)=>a-b);
- let visibleMatches=db.matches;let visibleRounds=[...new Set(visibleMatches.map(m=>m.round))].sort((a,b)=>a-b);let html=visibleRounds.map(r=>`<div class="panel"><h3>Fecha ${r}</h3>${visibleMatches.filter(m=>m.round===r).map(m=>`<div class="match"><div class="match-team home">${img(db.teams.find(t=>t.id===m.home)?.logo,'fixture-team-logo')}<span>${esc(teamName(m.home))}</span></div><div class="score">${m.status==='jugado'?`${m.hg} - ${m.ag}`:'vs'}</div><div class="match-team away"><span>${esc(teamName(m.away))}</span>${img(db.teams.find(t=>t.id===m.away)?.logo,'fixture-team-logo')}</div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-match" data-id="${m.id}">Editar</button><button class="btn btn-gold btn-small" data-act="match-cards" data-id="${m.id}">Acta / tarjetas</button></div>`:''}<div class="match-meta"><span>${esc(m.date||'Fecha a confirmar')} ${esc(m.time||'')}</span>${m.referee?`<span>Árbitro: ${esc(m.referee)}</span>`:''}<span class="status ${m.status}">${m.status}</span>${m.note?`<span>${esc(m.note)}</span>`:''}</div></div>`).join('')}</div>`).join('');
- return `${sectionHead('Fixture','Calendario oficial de partidos',isAdmin()?'<div class="actions"><button class="btn btn-gold btn-small" data-act="generate">Generar fixture</button><button class="btn btn-ghost btn-small" data-act="add-match">+ Partido</button></div>':'')}${html||'<div class="empty"><b>Fixture todavía no generado</b>Cuando el organizador termine de cargar los equipos, podrá generar las fechas automáticamente.</div>'}`;
+ let visibleMatches=db.matches;let visibleRounds=[...new Set(visibleMatches.map(m=>m.round))].sort((a,b)=>a-b);
+ let html=visibleRounds.map(r=>`<div class="panel fixture-round"><div class="fixture-round-heading"><h3>Fecha ${r}</h3><button class="btn btn-outline btn-small" type="button" onclick="downloadFixturePng(${Number(r)})">⬇ Descargar fecha</button></div>${visibleMatches.filter(m=>m.round===r).map(m=>`<div class="match"><div class="match-team home">${img(db.teams.find(t=>t.id===m.home)?.logo,'fixture-team-logo')}<span>${esc(teamName(m.home))}</span></div><div class="score">${m.status==='jugado'?`${m.hg} - ${m.ag}`:'vs'}</div><div class="match-team away"><span>${esc(teamName(m.away))}</span>${img(db.teams.find(t=>t.id===m.away)?.logo,'fixture-team-logo')}</div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-match" data-id="${m.id}">Editar</button><button class="btn btn-gold btn-small" data-act="match-cards" data-id="${m.id}">Acta / tarjetas</button></div>`:''}<div class="match-meta"><span>${esc(m.date||'Fecha a confirmar')} ${esc(m.time||'')}</span>${m.referee?`<span>Árbitro: ${esc(m.referee)}</span>`:''}<span class="status ${m.status}">${m.status}</span>${m.note?`<span>${esc(m.note)}</span>`:''}</div></div>`).join('')}</div>`).join('');
+ const exportBtn=visibleMatches.length?'<button class="btn btn-gold btn-small" type="button" onclick="downloadFixturePng()">⬇ Descargar fixture general (PNG)</button>':'';
+ return `${sectionHead('Fixture','Calendario oficial de partidos',`<div class="actions fixture-actions">${exportBtn}${isAdmin()?'<button class="btn btn-ghost btn-small" data-act="generate">Generar fixture</button><button class="btn btn-ghost btn-small" data-act="add-match">+ Partido</button>`:''}</div>`)}${html||'<div class="empty"><b>Fixture todavía no generado</b>Cuando el organizador termine de cargar los equipos, podrá generar las fechas automáticamente.</div>'}`;
 }
 function standings(){
  let arr=db.teams.map(t=>{let s={id:t.id,name:t.name,logo:t.logo,pj:0,pg:0,pe:0,pp:0,gf:0,gc:0,pts:0};db.matches.filter(m=>m.status==='jugado').forEach(m=>{if(m.home!==t.id&&m.away!==t.id)return;s.pj++;let own=m.home===t.id?+m.hg:+m.ag,opp=m.home===t.id?+m.ag:+m.hg;s.gf+=own;s.gc+=opp;if(own>opp){s.pg++;s.pts+=3}else if(own===opp){s.pe++;s.pts++}else s.pp++});s.dg=s.gf-s.gc;return s});
