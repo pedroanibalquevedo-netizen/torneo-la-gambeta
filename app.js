@@ -141,27 +141,50 @@ window.recoverNewsImage=async function(img){
  }
 };
 async function newsImageDataUrl(file){
- const bitmap=await createImageBitmap(file);
- let width=bitmap.width,height=bitmap.height;
- const maxSide=1440,scale=Math.min(1,maxSide/Math.max(width,height));
- width=Math.max(1,Math.round(width*scale));height=Math.max(1,Math.round(height*scale));
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
- const ctx=canvas.getContext('2d',{alpha:false});
- if(!ctx)throw new Error('No se pudo preparar la imagen en este navegador.');
- ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);bitmap.close?.();
- let blob=null;
- for(const quality of [.78,.68,.58,.48]){
-  blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
-  if(blob&&blob.size<=480*1024)break;
- }
- if(!blob)throw new Error('No se pudo comprimir una de las imágenes.');
- if(blob.size>600*1024)throw new Error('Una imagen sigue siendo demasiado pesada. Elegí una foto más liviana.');
- return await new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(String(reader.result||''));
-  reader.onerror=()=>reject(new Error('No se pudo preparar una de las imágenes.'));
-  reader.readAsDataURL(blob);
- });
+ // Compatibilidad con Android: no depender de createImageBitmap, que no está
+ // disponible o falla en algunas versiones de WebView.
+ const objectUrl=URL.createObjectURL(file);
+ try{
+  const image=new Image();
+  image.decoding='async';
+  image.src=objectUrl;
+  if(typeof image.decode==='function'){
+   try{await image.decode();}catch(_){await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('No se pudo abrir la imagen seleccionada.'));});}
+  }else{
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('No se pudo abrir la imagen seleccionada.'));});
+  }
+  let width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+  if(!width||!height)throw new Error('La imagen seleccionada no tiene dimensiones válidas.');
+  const scale=Math.min(1,1440/Math.max(width,height));
+  width=Math.max(1,Math.round(width*scale));height=Math.max(1,Math.round(height*scale));
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('No se pudo preparar la imagen en este navegador.');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0,width,height);
+  let blob=null;
+  if(typeof canvas.toBlob==='function'){
+   for(const quality of [.82,.72,.62,.52,.42]){
+    blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+    if(blob&&blob.size<=480*1024)break;
+   }
+  }
+  if(!blob){
+   // Fallback para navegadores móviles sin canvas.toBlob.
+   for(const quality of [.78,.66,.54,.42]){
+    const data=canvas.toDataURL('image/jpeg',quality);
+    const raw=atob(data.split(',')[1]||'');
+    if(raw.length<=480*1024){blob=new Blob([Uint8Array.from(raw,ch=>ch.charCodeAt(0))],{type:'image/jpeg'});break;}
+   }
+  }
+  if(!blob)throw new Error('No se pudo comprimir la imagen. Probá con una foto más liviana.');
+  if(blob.size>600*1024)throw new Error('La imagen sigue siendo demasiado pesada. Elegí una foto más liviana.');
+  return await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(String(reader.result||''));
+   reader.onerror=()=>reject(new Error('No se pudo preparar la imagen para publicarla.'));
+   reader.readAsDataURL(blob);
+  });
+ }finally{URL.revokeObjectURL(objectUrl);}
 }
 async function publishNewsPost(button){
  if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
