@@ -23,24 +23,16 @@ function renderCategoryTabs(){
  const items=cloudTournaments.filter(t=>t&&t.id);
  if(!items.length){host.innerHTML='';host.classList.add('hidden');return;}
  const current=items.find(t=>t.id===cloudTournamentId)||items[0];
- host.innerHTML='<div class="category-select-wrap"><button type="button" id="tournament-picker-button" class="btn btn-gold btn-small category-choice" aria-haspopup="true" aria-expanded="false"><span>'+esc(current.name)+'</span><span class="category-select-arrow" aria-hidden="true">▾</span></button><div id="tournament-picker-menu" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(t.id===cloudTournamentId?' selected':'')+'" data-tournament-id="'+esc(t.id)+'" role="menuitem">'+esc(t.name)+'</button>').join('')+'</div></div>';
+ host.innerHTML='<details class="category-select-wrap" id="tournament-picker"><summary class="btn btn-gold btn-small category-choice"><span>'+esc(current.name)+'</span><span class="category-select-arrow" aria-hidden="true">▾</span></summary><div class="category-picker-menu" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(t.id===cloudTournamentId?' selected':'')+'" data-tournament-id="'+esc(t.id)+'" role="menuitem">'+esc(t.name)+'</button>').join('')+'</div></details>';
  host.classList.remove('hidden');
- const trigger=$('#tournament-picker-button');
- const menu=$('#tournament-picker-menu');
- trigger.addEventListener('click',()=>{
-  const opening=menu.classList.contains('hidden');
-  menu.classList.toggle('hidden',!opening);
-  trigger.setAttribute('aria-expanded',String(opening));
- });
- menu.querySelectorAll('[data-tournament-id]').forEach(option=>{
+ const picker=$('#tournament-picker');
+ picker.querySelectorAll('[data-tournament-id]').forEach(option=>{
   option.addEventListener('click',()=>{
    const id=option.dataset.tournamentId;
-   menu.classList.add('hidden');
-   trigger.setAttribute('aria-expanded','false');
+   picker.open=false;
    if(!id||id===cloudTournamentId)return;
    cloudTournamentId=id;
    view='inicio';
-   renderCategoryTabs();
    render();
    loadCloudData();
   });
