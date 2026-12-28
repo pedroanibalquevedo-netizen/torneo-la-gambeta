@@ -303,3 +303,13 @@ body.media-viewer-open{overflow:hidden}
 
 /* Vista previa estable de publicaciones de Instagram en tarjetas de noticias */
 .news-instagram-preview{display:flex;flex-direction:column;gap:7px;min-width:0;margin:10px 0 2px;padding:11px;border:1px solid #705820;border-radius:9px;background:linear-gradient(145deg,#211b0e,#101010);color:#f3f0e8!important;text-decoration:none!important;overflow:hidden}.news-instagram-preview-top{display:flex;align-items:center;gap:7px;color:#e3bb58;font-size:9px;font-weight:900;letter-spacing:1px}.news-instagram-mark{display:grid;place-items:center;width:23px;height:23px;border:1px solid #a88435;border-radius:7px;font-size:19px;line-height:1}.news-instagram-preview strong{font-size:13px;line-height:1.2;overflow-wrap:anywhere}.news-instagram-preview-copy{color:#c5c0b4;font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.news-instagram-preview-link{align-self:flex-start;margin-top:2px;color:#f0cc70;font-size:9px;font-weight:900;letter-spacing:.5px}.news-home-shell .news-instagram-preview{margin-top:9px}.news-home-shell .news-instagram-preview strong{font-size:11px}.news-home-shell .news-instagram-preview-copy{font-size:9px}
+
+
+/* Barra superior adaptable: selector de campeonato y alta siempre accesibles */
+.topbar{min-width:0;gap:12px;flex-wrap:wrap;height:auto;min-height:78px}
+.top-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+#tournament-select{max-width:min(210px,38vw)!important;min-width:105px;min-height:38px}
+#create-tournament{min-height:38px;display:none;align-items:center;justify-content:center}
+@media(max-width:760px){.topbar{height:auto;min-height:68px;padding:8px 12px;align-items:center;row-gap:8px}.brand{flex:1 1 175px;min-width:0}.top-actions{flex:1 1 100%;width:100%;justify-content:flex-start;padding:0 0 5px;gap:7px}.top-actions #tournament-select{flex:1 1 125px;max-width:none!important;min-width:0}.top-actions #create-tournament{flex:0 0 auto;padding:8px 12px!important}.top-actions #login-open,.top-actions #logout{flex:0 0 auto;padding:9px 12px}}
+.convocation-tags{display:flex!important;visibility:visible!important;opacity:1!important;flex-wrap:wrap;gap:8px}
+.category-chip{display:inline-flex!important;visibility:visible!important}
