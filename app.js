@@ -298,7 +298,7 @@ async function uploadVenueVideos(files){if(!isAdmin()||!cloud)return;const curre
 async function removeVenueMedia(url,isVideo){if(!isAdmin()||!cloud||!confirm('¿Quitar este archivo del predio?'))return;try{const bucket=isVideo?VENUE_VIDEO_BUCKET:VENUE_PHOTO_BUCKET,marker='/object/public/'+bucket+'/',pos=String(url).indexOf(marker);if(pos<0)throw Error('No se pudo identificar el archivo.');const path=decodeURIComponent(String(url).slice(pos+marker.length)),photos=(marketingConfig().venuePhotoUrls||[]).filter(x=>x!==url),videos=(marketingConfig().venueVideoUrls||[]).filter(x=>x!==url),removed=await cloud.storage.from(bucket).remove([path]);if(removed.error)throw removed.error;await persistMarketingSettings({photos,videos});}catch(err){toast('No se pudo quitar el archivo: '+(err.message||'revisá permisos'));}}
 
 
-function marketingConfig(){return window.GAMBETA_MARKETING||{};}
+function marketingConfig(){const config=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};try{const saved=JSON.parse(localStorage.getItem('gambeta_categories_v1')||'null');if(Array.isArray(saved)&&saved.length)config.categories=saved;}catch(_){}return config;}
 function moneyLabel(value){if(value===null||value===undefined||value==='')return 'A confirmar';const n=Number(value);return Number.isFinite(n)?new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(n):String(value);}
 function whatsappUrl(){const c=marketingConfig(),number=String(c.whatsappNumber||'').replace(/\D/g,'');return number?'https://wa.me/'+number+'?text='+encodeURIComponent(c.whatsappMessage||'¡Hola! Quiero recibir información para inscribir a mi equipo en el Torneo La Gambeta'):'';}
 function renderMarketing(){
