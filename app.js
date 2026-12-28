@@ -16,7 +16,7 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
-function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';}
+function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';const picker=$('#tournament-select');if(picker)picker.style.display=cloudTournaments.length?'inline-flex':'none';}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-small" data-act="${act}">${label}</button>`:''}
 function render(){
@@ -24,6 +24,7 @@ function render(){
  const c=$('#content');
  if(view==='inicio'){c.innerHTML=home();processInstagramEmbeds();bindNewsCarousel();}
  if(view==='equipos') c.innerHTML=teamsView();
+ if(view==='categorias'){c.innerHTML=categoriesView();bindCategoriesView();}
  if(view==='fixture') c.innerHTML=fixtureView();
  if(view==='tabla') c.innerHTML=tableView();
  if(view==='valla') c.innerHTML=cleanSheetView();
@@ -33,6 +34,29 @@ function render(){
  if(view==='noticias'){c.innerHTML=newsView();processInstagramEmbeds();bindNewsCarousel();}
 }
 
+function managedCategories(){
+ const defaults=Array.isArray(marketingConfig().categories)?marketingConfig().categories:['Masculino +30','Masculino +40','Femenino libre'];
+ try{const saved=JSON.parse(localStorage.getItem('gambeta_categories_v1')||'null');if(Array.isArray(saved)&&saved.length)return saved;}catch(_){}
+ return defaults.slice();
+}
+function categoriesView(){
+ const cats=managedCategories();
+ const rows=cats.map((name,i)=>'<div class="category-admin-row"><span class="category-chip">'+esc(name)+'</span>'+(isAdmin()?'<button type="button" class="btn btn-danger btn-small" data-category-remove="'+i+'">Quitar</button>':'')+'</div>').join('');
+ return sectionHead('Categorías','Categorías oficiales del campeonato',isAdmin()?'<button class="btn btn-gold btn-small" type="button" id="category-add">+ AGREGAR CATEGORÍA</button>':'')+
+ '<section class="panel category-admin-panel"><p class="muted">'+(isAdmin()?'Administrá las categorías desde este panel.':'Categorías disponibles del torneo.')+'</p><div class="category-admin-list">'+(rows||'<p class="muted">Todavía no hay categorías cargadas.</p>')+'</div>'+(isAdmin()?'<p class="muted category-storage-note">Los cambios quedan guardados en este navegador. No se modifican equipos, fixture ni resultados.</p>':'')+'</section>';
+}
+function saveManagedCategories(list){
+ const clean=[...new Set(list.map(x=>String(x||'').trim()).filter(Boolean))];
+ if(!clean.length)throw new Error('Debe quedar al menos una categoría.');
+ localStorage.setItem('gambeta_categories_v1',JSON.stringify(clean));
+ window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};
+ window.GAMBETA_MARKETING.categories=clean;
+}
+function bindCategoriesView(){
+ const add=$('#category-add');
+ if(add)add.onclick=()=>{if(!isAdmin()){toast('Ingresá como organizador para administrar categorías.');return;}const value=prompt('Nombre de la nueva categoría:');if(value===null)return;const name=value.trim();if(!name)return;const cats=managedCategories();if(cats.some(x=>x.toLowerCase()===name.toLowerCase())){toast('Esa categoría ya existe.');return;}try{saveManagedCategories([...cats,name]);render();toast('Categoría agregada.');}catch(err){toast(err.message);}};
+ document.querySelectorAll('[data-category-remove]').forEach(button=>button.onclick=()=>{if(!isAdmin())return;const index=Number(button.dataset.categoryRemove),cats=managedCategories();if(!Number.isInteger(index)||!cats[index])return;if(!confirm('¿Quitar la categoría "'+cats[index]+'"?'))return;cats.splice(index,1);try{saveManagedCategories(cats);render();toast('Categoría quitada.');}catch(err){toast(err.message);}});
+}
 function normalizeInstagramUrl(value){
  const raw=String(value||'').trim();if(!raw)return '';
  try{const url=new URL(raw);if(!['instagram.com','www.instagram.com'].includes(url.hostname.toLowerCase()))return '';const parts=url.pathname.split('/').filter(Boolean);if(!['p','reel','tv'].includes(parts[0])||!parts[1])return '';return 'https://www.instagram.com/'+parts[0]+'/'+parts[1]+'/';}catch(_){return '';}
