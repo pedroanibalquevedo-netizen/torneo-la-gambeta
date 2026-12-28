@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#090909">
   <title>Torneo La Gambeta | Inscripciones abiertas</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=65">
+  <link rel="stylesheet" href="styles.css?v=66">
 </head>
 <body>
   <div id="app">
@@ -16,6 +16,7 @@
         <div><strong>TORNEO <span>LA GAMBETA</span></strong><small>TORNEO DE FÚTBOL 9 · LA PLATA</small></div>
       </div>
       <div class="top-actions">
+        <section class="category-picker top-category-picker hidden" id="category-tabs" aria-label="Seleccionar campeonato"></section>
         <span id="role-pill" class="role-pill">PÚBLICO</span>
         <button class="btn btn-ghost" id="login-open">Ingresar</button>
         <button class="btn btn-gold hidden" id="logout">Salir</button>
@@ -26,7 +27,6 @@
       <section id="marketing-content" aria-label="Convocatoria e información del torneo"></section>
       <div id="sponsors-slot"></div>
       <section class="championship-area" id="campeonato">
-        <section class="category-picker hidden" id="category-tabs" aria-label="Seleccionar campeonato"></section>
         <div class="championship-heading"><p class="eyebrow">INFORMACIÓN DEPORTIVA</p><h2>CAMPEONATO · SEGUÍ EL TORNEO</h2><p>Equipos, fixture, resultados, posiciones y estadísticas oficiales.</p></div>
       <section class="stats-strip" id="summary"></section>
       
@@ -83,7 +83,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=109';
+        app.src = 'app.js?v=110';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
