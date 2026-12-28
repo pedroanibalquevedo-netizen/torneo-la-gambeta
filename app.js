@@ -118,6 +118,29 @@ window.writeNewsField=function(field){
  input.value=value;
  preview.textContent=value.trim()||(field==='title'?'Todavía no escribiste el título.':'Todavía no escribiste el texto.');
 };
+async function newsImageDataUrl(file){
+ const bitmap=await createImageBitmap(file);
+ let width=bitmap.width,height=bitmap.height;
+ const maxSide=1440,scale=Math.min(1,maxSide/Math.max(width,height));
+ width=Math.max(1,Math.round(width*scale));height=Math.max(1,Math.round(height*scale));
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ if(!ctx)throw new Error('No se pudo preparar la imagen en este navegador.');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);bitmap.close?.();
+ let blob=null;
+ for(const quality of [.78,.68,.58,.48]){
+  blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+  if(blob&&blob.size<=480*1024)break;
+ }
+ if(!blob)throw new Error('No se pudo comprimir una de las imágenes.');
+ if(blob.size>600*1024)throw new Error('Una imagen sigue siendo demasiado pesada. Elegí una foto más liviana.');
+ return await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result||''));
+  reader.onerror=()=>reject(new Error('No se pudo preparar una de las imágenes.'));
+  reader.readAsDataURL(blob);
+ });
+}
 async function publishNewsPost(button){
  if(!isAdmin()||!cloud)throw new Error('Ingresá con el usuario organizador.');
  if(!newsSettingsAvailable)throw new Error('Primero ejecutá supabase-noticias.sql en Supabase.');
@@ -141,12 +164,17 @@ async function publishNewsPost(button){
  const postId=crypto.randomUUID(),media=[],uploaded=[];
  try{
   for(const file of files){
-   const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'})[file.type];
+   if(file.type.startsWith('image/')){
+    const dataUrl=await newsImageDataUrl(file);
+    media.push({type:'image',url:dataUrl});
+    continue;
+   }
+   const ext=({'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'})[file.type];
    const path='noticias/'+postId+'/'+crypto.randomUUID()+'.'+ext;
    const up=await cloud.storage.from(NEWS_MEDIA_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
    if(up.error)throw up.error;
    uploaded.push(path);
-   media.push({type:file.type.startsWith('video/')?'video':'image',url:cloud.storage.from(NEWS_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl});
+   media.push({type:'video',url:cloud.storage.from(NEWS_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl});
   }
   // Leer la lista más reciente antes de agregar la noticia para no pisar publicaciones previas.
   const latest=await cloud.from('marketing_settings').select('news_posts').eq('id',MARKETING_SETTINGS_ID).maybeSingle();
