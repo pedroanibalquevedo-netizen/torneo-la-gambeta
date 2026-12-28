@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#090909">
   <title>Torneo La Gambeta | Inscripciones abiertas</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=61">
+  <link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
   <div id="app">
@@ -31,6 +31,7 @@
       <nav class="tabs" id="tabs">
         <button class="tab active" data-view="inicio">Resumen</button>
         <button class="tab" data-view="equipos">Equipos</button>
+        <button class="tab" data-view="categorias">Categorías</button>
         <button class="tab" data-view="fixture">Fixture</button>
         <button class="tab" data-view="tabla">Posiciones</button>
         <button class="tab" data-view="valla">Valla menos vencida</button>
@@ -81,7 +82,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=102';
+        app.src = 'app.js?v=103';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
