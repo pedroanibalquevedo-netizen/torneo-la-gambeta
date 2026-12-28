@@ -29,20 +29,33 @@ function renderCategoryTabs(){
   return;
  }
  const current=items.find(t=>String(t.id)===String(cloudTournamentId))||items[0];
- if(!cloudTournamentId)cloudTournamentId=current.id;
- host.innerHTML='<select id="tournament-picker" class="category-native-select" aria-label="Seleccionar campeonato">'+items.map(t=>'<option value="'+esc(t.id)+'"'+(String(t.id)===String(current.id)?' selected':'')+'>'+esc(t.name||'Campeonato')+'</option>').join('')+'</select>';
+ cloudTournamentId=current.id;
+ const menuId='tournament-picker-menu';
+ host.innerHTML='<div class="category-select-wrap"><button id="tournament-picker-button" class="category-picker-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="'+menuId+'"><span>'+esc(current.name||'Campeonato')+'</span><span aria-hidden="true">▾</span></button><div id="'+menuId+'" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(String(t.id)===String(current.id)?' selected':'')+'" role="menuitem" data-tournament-id="'+esc(t.id)+'">'+esc(t.name||'Campeonato')+'</button>').join('')+'</div></div>';
  host.classList.remove('hidden');
  host.style.display='flex';
- const picker=$('#tournament-picker');
- picker.value=String(cloudTournamentId);
- picker.onchange=()=>{
-  const id=picker.value;
-  if(!id||String(id)===String(cloudTournamentId))return;
-  cloudTournamentId=id;
-  view='inicio';
-  render();
-  loadCloudData();
- };
+ const trigger=$('#tournament-picker-button');
+ const menu=$('#'+menuId);
+ trigger.addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  const opening=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!opening);
+  trigger.setAttribute('aria-expanded',String(opening));
+ });
+ menu.querySelectorAll('[data-tournament-id]').forEach(option=>{
+  option.addEventListener('click',()=>{
+   const id=option.getAttribute('data-tournament-id');
+   if(!id)return;
+   menu.classList.add('hidden');
+   trigger.setAttribute('aria-expanded','false');
+   if(String(id)===String(cloudTournamentId))return;
+   cloudTournamentId=id;
+   view='inicio';
+   render();
+   loadCloudData();
+  });
+ });
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
