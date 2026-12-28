@@ -186,11 +186,10 @@ async function deleteNewsPost(button){
 
 function homeNewsPreview(){
  const posts=(marketingConfig().newsPosts||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||''))).slice(0,3);
- if(!posts.length)return '';
+ if(!posts.length)return '<section class="home-news">'+sectionHead('ÚLTIMAS NOTICIAS','Novedades, fotos y protagonistas de Torneo La Gambeta.')+'<div class="panel news-empty"><h3>Todavía no hay noticias publicadas</h3><p class="muted">Las novedades del campeonato se van a mostrar acá.</p><button class="btn btn-ghost" type="button" data-view="noticias">IR A NOTICIAS</button></div></section>';
  const cards=posts.map((post,i)=>'<article class="news-card news-slide" id="noticia-'+esc(post.id||'')+'"><div class="news-card-head"><span class="news-category">'+esc(post.category||'Novedades')+'</span><time>'+newsDateLabel(post.date)+'</time></div><h3>'+esc(post.title||'Noticia de La Gambeta')+'</h3>'+(post.body?'<p>'+esc(post.body).replace(/\\n/g,'<br>')+'</p>':'')+((post.media||[]).length?'<div class="news-media-grid">'+post.media.slice(0,3).map(m=>m.type==='video'?'<video src="'+esc(m.url)+'" controls playsinline preload="metadata"></video>':'<a href="'+esc(m.url)+'" target="_blank" rel="noopener"><img src="'+esc(m.url)+'" alt="'+esc(post.title||'Foto de Torneo La Gambeta')+'" loading="lazy"></a>').join('')+'</div>':'')+(post.instagramUrl?instagramEmbedMarkup(post.instagramUrl,post):'')+'<div class="news-share-row"><button class="btn btn-ghost" type="button" onclick="shareNewsPost(this)">COMPARTIR</button></div></article>').join('');
  return '<section class="home-news">'+sectionHead('ÚLTIMAS NOTICIAS','Novedades, fotos y protagonistas de Torneo La Gambeta.')+'<div class="news-carousel-shell news-home-shell"><div class="news-carousel" id="news-carousel"><div class="news-track">'+cards+'</div></div></div><div class="news-carousel-footer"><span id="news-carousel-counter">1 / '+posts.length+'</span><div class="news-carousel-dots">'+posts.map((post,i)=>'<button type="button" aria-label="Ir a publicación '+(i+1)+'" class="'+(i===0?'active':'')+'" onclick="goToNewsSlide('+i+')"></button>').join('')+'</div></div><div class="actions"><button class="btn btn-gold" type="button" data-view="noticias">VER TODAS LAS NOTICIAS</button></div></section>';
 }
-
 function home(){
  const next=db.matches.find(m=>m.status==='programado'||m.status==='postergado');
  return `${sectionHead('Resumen del campeonato','Panel de seguimiento y gestión deportiva')}
@@ -211,40 +210,61 @@ let newsSettingsAvailable=false;
 async function loadMarketingSettings(){
  if(!cloud)return;
  const c=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};
- const NEWS_CACHE_KEY='gambeta_news_posts_cache_v1';
- // Mostrar las noticias guardadas en este dispositivo sin esperar a la red.
+ const CACHE_KEY='gambeta_marketing_content_cache_v3';
+ // Mostrar primero lo último que se pudo recuperar en este dispositivo.
  try{
-  const cached=JSON.parse(localStorage.getItem(NEWS_CACHE_KEY)||'null');
-  if(Array.isArray(cached)&&!Array.isArray(c.newsPosts))c.newsPosts=cached;
- }catch(_){}
- if(view==='inicio'||view==='noticias')render();
- // Configuración general y noticias se consultan en paralelo para no retrasar
- // el carrusel por consultas que no intervienen en su contenido.
- const [coreResult,newsResult]=await Promise.allSettled([
-  cloud.from('marketing_settings').select('days_and_times,venue_photo_urls,venue_video_urls,faq,prizes').eq('id',MARKETING_SETTINGS_ID).maybeSingle(),
-  cloud.from('marketing_settings').select('news_posts').eq('id',MARKETING_SETTINGS_ID).maybeSingle()
- ]);
- if(coreResult.status==='fulfilled'){
-  let core=coreResult.value;
-  if(core.error){
-   try{core=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls').eq('id',MARKETING_SETTINGS_ID).maybeSingle();}catch(_){}
+  const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+  if(cached&&typeof cached==='object'){
+   if(Array.isArray(cached.newsPosts))c.newsPosts=cached.newsPosts;
+   if(Array.isArray(cached.venuePhotoUrls))c.venuePhotoUrls=cached.venuePhotoUrls;
+   if(Array.isArray(cached.venueVideoUrls))c.venueVideoUrls=cached.venueVideoUrls;
+   if(typeof cached.daysAndTimes==='string')c.daysAndTimes=cached.daysAndTimes;
+   if(Array.isArray(cached.faq))c.faq=cached.faq;
+   if(cached.prizes&&typeof cached.prizes==='object')c.prizes=cached.prizes;
   }
-  if(!core.error&&core.data){
-   c.daysAndTimes=core.data.days_and_times||'A confirmar';
-   c.venuePhotoUrls=Array.isArray(core.data.venue_photo_urls)?core.data.venue_photo_urls:[];
-   c.venueVideoUrls=Array.isArray(core.data.venue_video_urls)?core.data.venue_video_urls:[];
-   c.faq=Array.isArray(core.data.faq)?core.data.faq:[];
-   c.prizes=core.data.prizes&&typeof core.data.prizes==='object'?core.data.prizes:{team:[],individual:[]};
-  }else if(core.error)console.warn('[La Gambeta] No se pudo cargar la configuración general.',core.error);
- }else console.warn('[La Gambeta] No se pudo cargar la configuración general.',coreResult.reason);
- if(newsResult.status==='fulfilled'&&!newsResult.value.error){
-  newsSettingsAvailable=true;
-  c.newsPosts=Array.isArray(newsResult.value.data?.news_posts)?newsResult.value.data.news_posts:[];
-  try{localStorage.setItem(NEWS_CACHE_KEY,JSON.stringify(c.newsPosts));}catch(_){}
- }else{
-  newsSettingsAvailable=false;
-  console.error('[La Gambeta] No se pudo leer news_posts en marketing_settings.',newsResult.status==='fulfilled'?newsResult.value.error:newsResult.reason);
+ }catch(err){console.warn('[La Gambeta] No se pudo leer la copia local de contenidos.',err);}
+ renderMarketing();
+ // Cada columna se consulta por separado. Así, una columna opcional ausente
+ // nunca bloquea la carga de noticias, fotos o videos.
+ const fields=[
+  ['news_posts','newsPosts','array'],
+  ['venue_photo_urls','venuePhotoUrls','array'],
+  ['venue_video_urls','venueVideoUrls','array'],
+  ['days_and_times','daysAndTimes','string'],
+  ['faq','faq','array'],
+  ['prizes','prizes','object']
+ ];
+ const results=await Promise.allSettled(fields.map(([field])=>
+  cloud.from('marketing_settings').select(field).eq('id',MARKETING_SETTINGS_ID).maybeSingle()
+ ));
+ let changed=false;
+ results.forEach((result,i)=>{
+  const [field,key,type]=fields[i];
+  if(result.status!=='fulfilled'||result.value.error){
+   console.warn('[La Gambeta] No se pudo cargar '+field+'.',result.status==='fulfilled'?result.value.error:result.reason);
+   if(field==='news_posts')newsSettingsAvailable=false;
+   return;
+  }
+  const row=result.value.data;
+  if(!row||!(field in row))return;
+  const value=row[field];
+  if(type==='array'){c[key]=Array.isArray(value)?value:[];}
+  else if(type==='string'){c[key]=value||'A confirmar';}
+  else {c[key]=value&&typeof value==='object'?value:{team:[],individual:[]};}
+  if(field==='news_posts')newsSettingsAvailable=true;
+  changed=true;
+ });
+ if(changed){
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({
+   newsPosts:Array.isArray(c.newsPosts)?c.newsPosts:[],
+   venuePhotoUrls:Array.isArray(c.venuePhotoUrls)?c.venuePhotoUrls:[],
+   venueVideoUrls:Array.isArray(c.venueVideoUrls)?c.venueVideoUrls:[],
+   daysAndTimes:c.daysAndTimes||'A confirmar',
+   faq:Array.isArray(c.faq)?c.faq:[],
+   prizes:c.prizes||{team:[],individual:[]}
+  }));}catch(err){console.warn('[La Gambeta] No se pudo guardar la copia local.',err);}
  }
+ renderMarketing();
  if(view==='inicio'||view==='noticias')render();
 }
 async function persistMarketingSettings(data){if(!isAdmin()||!cloud)throw new Error('Función exclusiva del administrador.');const c=marketingConfig(),payload={id:MARKETING_SETTINGS_ID,days_and_times:data.days??c.daysAndTimes??'A confirmar',venue_photo_urls:data.photos??c.venuePhotoUrls??[],venue_video_urls:data.videos??c.venueVideoUrls??[],faq:data.faq??c.faq??[],prizes:data.prizes??c.prizes??{team:[],individual:[]},updated_at:new Date().toISOString()};if(newsSettingsAvailable)payload.news_posts=data.newsPosts??c.newsPosts??[];const r=await cloud.from('marketing_settings').upsert(payload,{onConflict:'id'});if(r.error)throw r.error;const m=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};m.daysAndTimes=payload.days_and_times;m.venuePhotoUrls=payload.venue_photo_urls;m.venueVideoUrls=payload.venue_video_urls;m.faq=payload.faq;m.prizes=payload.prizes;if(newsSettingsAvailable)m.newsPosts=payload.news_posts;renderMarketing();toast('Información comercial actualizada.');}
