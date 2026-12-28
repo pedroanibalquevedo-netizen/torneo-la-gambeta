@@ -370,3 +370,15 @@ body.media-viewer-open{overflow:hidden}
 .top-category-picker{display:flex;}
 .top-category-picker.hidden{display:none!important;}
 .category-native-select{position:relative;z-index:12;pointer-events:auto;touch-action:manipulation;}
+
+
+/* Selector desplegable de campeonatos: botón compacto y opciones táctiles */
+.top-category-picker{position:relative!important;display:flex;align-items:center;flex:0 1 auto;min-width:0;overflow:visible!important}
+.category-select-wrap{position:relative;display:inline-flex;min-width:0;max-width:190px}
+.category-picker-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:9px;min-height:34px;max-width:180px;padding:8px 10px;border:1px solid #a88432;border-radius:7px;background:linear-gradient(135deg,#e5bd5e,#b88b2c);color:#17120a;font:inherit;font-size:11px;font-weight:800;line-height:1.1;cursor:pointer;touch-action:manipulation}
+.category-picker-trigger>span:first-child{max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.category-picker-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:9999;display:grid;gap:3px;min-width:180px;max-width:min(260px,85vw);max-height:60vh;overflow:auto;padding:5px;border:1px solid #806222;border-radius:8px;background:#151515;box-shadow:0 10px 28px #000b}
+.category-picker-menu.hidden{display:none!important}
+.category-picker-option{display:block;width:100%;min-height:40px;padding:10px 12px;border:0;border-radius:5px;background:transparent;color:#eee;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer;touch-action:manipulation}
+.category-picker-option.selected,.category-picker-option:focus-visible{background:#30250f;color:#f0ca67;outline:1px solid #806222}
+@media(max-width:760px){.category-picker-trigger{min-height:36px;max-width:160px;font-size:10px}.category-picker-trigger>span:first-child{max-width:115px}.category-picker-menu{min-width:175px}}
