@@ -364,3 +364,9 @@ body.media-viewer-open{overflow:hidden}
 .category-native-select{appearance:none;-webkit-appearance:none;display:block;width:auto;max-width:155px;min-width:108px;min-height:34px;padding:8px 27px 8px 10px;border:1px solid #a88432;border-radius:7px;background:#b88b2c;color:#17120a;font:inherit;font-size:10px;font-weight:800;line-height:1.15;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,#17120a 50%),linear-gradient(135deg,#17120a 50%,transparent 50%);background-position:calc(100% - 12px) 14px,calc(100% - 8px) 14px;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 .category-native-select option{background:#151515;color:#f3e4bd}
 @media(max-width:760px){.category-native-select{max-width:155px;min-width:108px;min-height:34px;font-size:10px}}
+
+
+/* Corrección de visibilidad: la clase hidden debe poder ocultar el selector vacío */
+.top-category-picker{display:flex;}
+.top-category-picker.hidden{display:none!important;}
+.category-native-select{position:relative;z-index:12;pointer-events:auto;touch-action:manipulation;}
