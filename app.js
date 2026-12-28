@@ -21,14 +21,15 @@ function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$
 function renderCategoryTabs(){
  const host=$('#category-tabs');if(!host)return;
  const items=cloudTournaments.filter(t=>t&&t.id);
- host.innerHTML=items.map(t=>'<button type="button" class="btn btn-gold btn-small category-choice'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('');
- host.classList.toggle('hidden',items.length===0);
- host.querySelectorAll('[data-tournament-id]').forEach(button=>button.addEventListener('click',()=>{
-  const id=button.dataset.tournamentId;
-  if(!id)return;
-  if(id===cloudTournamentId){view='inicio';render();return;}
+ if(!items.length){host.innerHTML='';host.classList.add('hidden');return;}
+ host.innerHTML='<label class="category-select-wrap" aria-label="Seleccionar campeonato"><span class="sr-only">Seleccionar campeonato</span><select id="tournament-select" class="btn btn-gold btn-small category-choice" aria-label="Seleccionar campeonato">'+items.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===cloudTournamentId?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select><span class="category-select-arrow" aria-hidden="true">▾</span></label>';
+ host.classList.remove('hidden');
+ const select=$('#tournament-select');
+ select.addEventListener('change',()=>{
+  const id=select.value;
+  if(!id||id===cloudTournamentId)return;
   cloudTournamentId=id;view='inicio';renderCategoryTabs();render();loadCloudData();
- }));
+ });
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
