@@ -21,7 +21,7 @@ function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$
 function renderCategoryTabs(){
  const host=$('#category-tabs');if(!host)return;
  const items=cloudTournaments.filter(t=>t&&t.id);
- host.innerHTML=items.map(t=>'<button type="button" class="category-tab'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('');
+ host.innerHTML=items.length?'<div class="category-picker-heading"><div><span class="eyebrow">LA GAMBETA · CAMPEONATOS</span><h3>Elegí qué campeonato querés abrir</h3><p>Seleccioná una categoría para ingresar y administrar sus equipos, fixture y estadísticas.</p></div></div><div class="category-picker-grid">'+items.map(t=>'<button type="button" class="category-card'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'"><span class="category-card-kicker">CAMPEONATO</span><strong>'+esc(t.name)+'</strong><span class="category-card-action">'+(t.id===cloudTournamentId?'CAMPEONATO SELECCIONADO':'ABRIR CAMPEONATO →')+'</span></button>').join('')+'</div>':'';
  host.classList.toggle('hidden',items.length===0);
  host.querySelectorAll('[data-tournament-id]').forEach(button=>button.addEventListener('click',()=>{
   const id=button.dataset.tournamentId;if(!id||id===cloudTournamentId)return;
