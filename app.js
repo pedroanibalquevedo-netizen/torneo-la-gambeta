@@ -21,11 +21,13 @@ function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$
 function renderCategoryTabs(){
  const host=$('#category-tabs');if(!host)return;
  const items=cloudTournaments.filter(t=>t&&t.id);
- host.innerHTML=items.length?'<div class="category-picker-heading"><div><span class="eyebrow">LA GAMBETA · CAMPEONATOS</span><h3>Elegí qué campeonato querés abrir</h3><p>Seleccioná una categoría para ingresar y administrar sus equipos, fixture y estadísticas.</p></div></div><div class="category-picker-grid">'+items.map(t=>'<button type="button" class="category-card'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'"><span class="category-card-kicker">CAMPEONATO</span><strong>'+esc(t.name)+'</strong><span class="category-card-action">'+(t.id===cloudTournamentId?'CAMPEONATO SELECCIONADO':'ABRIR CAMPEONATO →')+'</span></button>').join('')+'</div>':'';
+ host.innerHTML=items.map(t=>'<button type="button" class="btn btn-gold btn-small category-choice'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('');
  host.classList.toggle('hidden',items.length===0);
  host.querySelectorAll('[data-tournament-id]').forEach(button=>button.addEventListener('click',()=>{
-  const id=button.dataset.tournamentId;if(!id||id===cloudTournamentId)return;
-  cloudTournamentId=id;renderCategoryTabs();loadCloudData();
+  const id=button.dataset.tournamentId;
+  if(!id)return;
+  if(id===cloudTournamentId){view='inicio';render();return;}
+  cloudTournamentId=id;view='inicio';renderCategoryTabs();render();loadCloudData();
  }));
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
