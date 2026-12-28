@@ -18,7 +18,17 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
-function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';const picker=$('#tournament-select');if(picker)picker.style.display=cloudTournaments.length?'inline-flex':'none';}
+function renderCategoryTabs(){
+ const host=$('#category-tabs');if(!host)return;
+ const items=cloudTournaments.filter(t=>t&&t.id);
+ host.innerHTML=items.map(t=>'<button type="button" class="category-tab'+(t.id===cloudTournamentId?' active':'')+'" data-tournament-id="'+esc(t.id)+'">'+esc(t.name)+'</button>').join('');
+ host.classList.toggle('hidden',items.length===0);
+ host.querySelectorAll('[data-tournament-id]').forEach(button=>button.addEventListener('click',()=>{
+  const id=button.dataset.tournamentId;if(!id||id===cloudTournamentId)return;
+  cloudTournamentId=id;renderCategoryTabs();loadCloudData();
+ }));
+}
+function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
 function adminBtn(label,act){return isAdmin()?`<button class="btn btn-gold btn-small" data-act="${act}">${label}</button>`:''}
 function render(){
@@ -26,7 +36,6 @@ function render(){
  const c=$('#content');
  if(view==='inicio'){c.innerHTML=home();processInstagramEmbeds();bindNewsCarousel();}
  if(view==='equipos') c.innerHTML=teamsView();
- if(view==='categorias'){c.innerHTML=categoriesView();bindCategoriesView();}
  if(view==='fixture') c.innerHTML=fixtureView();
  if(view==='tabla') c.innerHTML=tableView();
  if(view==='valla') c.innerHTML=cleanSheetView();
@@ -36,29 +45,6 @@ function render(){
  if(view==='noticias'){c.innerHTML=newsView();processInstagramEmbeds();bindNewsCarousel();}
 }
 
-function managedCategories(){
- const defaults=Array.isArray(marketingConfig().categories)?marketingConfig().categories:['Masculino +30','Masculino +40','Femenino libre'];
- try{const saved=JSON.parse(localStorage.getItem('gambeta_categories_v1')||'null');if(Array.isArray(saved)&&saved.length)return saved;}catch(_){}
- return defaults.slice();
-}
-function categoriesView(){
- const cats=managedCategories();
- const rows=cats.map((name,i)=>'<div class="category-admin-row"><span class="category-chip">'+esc(name)+'</span>'+(isAdmin()?'<button type="button" class="btn btn-danger btn-small" data-category-remove="'+i+'">Quitar</button>':'')+'</div>').join('');
- return sectionHead('Categorías','Categorías oficiales del campeonato',isAdmin()?'<button class="btn btn-gold btn-small" type="button" id="category-add">+ AGREGAR CATEGORÍA</button>':'')+
- '<section class="panel category-admin-panel"><p class="muted">'+(isAdmin()?'Administrá las categorías desde este panel.':'Categorías disponibles del torneo.')+'</p><div class="category-admin-list">'+(rows||'<p class="muted">Todavía no hay categorías cargadas.</p>')+'</div>'+(isAdmin()?'<p class="muted category-storage-note">Los cambios quedan guardados en este navegador. No se modifican equipos, fixture ni resultados.</p>':'')+'</section>';
-}
-function saveManagedCategories(list){
- const clean=[...new Set(list.map(x=>String(x||'').trim()).filter(Boolean))];
- if(!clean.length)throw new Error('Debe quedar al menos una categoría.');
- localStorage.setItem('gambeta_categories_v1',JSON.stringify(clean));
- window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};
- window.GAMBETA_MARKETING.categories=clean;
-}
-function bindCategoriesView(){
- const add=$('#category-add');
- if(add)add.onclick=()=>{if(!isAdmin()){toast('Ingresá como organizador para administrar categorías.');return;}const value=prompt('Nombre de la nueva categoría:');if(value===null)return;const name=value.trim();if(!name)return;const cats=managedCategories();if(cats.some(x=>x.toLowerCase()===name.toLowerCase())){toast('Esa categoría ya existe.');return;}try{saveManagedCategories([...cats,name]);render();toast('Categoría agregada.');}catch(err){toast(err.message);}};
- document.querySelectorAll('[data-category-remove]').forEach(button=>button.onclick=()=>{if(!isAdmin())return;const index=Number(button.dataset.categoryRemove),cats=managedCategories();if(!Number.isInteger(index)||!cats[index])return;if(!confirm('¿Quitar la categoría "'+cats[index]+'"?'))return;cats.splice(index,1);try{saveManagedCategories(cats);render();toast('Categoría quitada.');}catch(err){toast(err.message);}});
-}
 function normalizeInstagramUrl(value){
  const raw=String(value||'').trim();if(!raw)return '';
  try{const url=new URL(raw);if(!['instagram.com','www.instagram.com'].includes(url.hostname.toLowerCase()))return '';const parts=url.pathname.split('/').filter(Boolean);if(!['p','reel','tv'].includes(parts[0])||!parts[1])return '';return 'https://www.instagram.com/'+parts[0]+'/'+parts[1]+'/';}catch(_){return '';}
@@ -716,24 +702,21 @@ function toStatus(s){return ({jugado:'played',programado:'scheduled',postergado:
 function fromStatus(s){return ({played:'jugado',scheduled:'programado',postponed:'postergado',suspended:'suspendido'})[s]||'programado';}
 function stableUuid(value){let h1=0x811c9dc5,h2=0x01000193;for(let i=0;i<value.length;i++){h1=Math.imul(h1^value.charCodeAt(i),0x01000193);h2=Math.imul(h2+value.charCodeAt(i),0x85ebca6b);}const hex=(h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0')+(Math.imul(h1^h2,0xc2b2ae35)>>>0).toString(16).padStart(8,'0')+(Math.imul(h2^h1,0x27d4eb2f)>>>0).toString(16).padStart(8,'0');return hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-a'+hex.slice(17,20)+'-'+hex.slice(20,32);}
 function installTournamentPicker(){
- const actions=$('.top-actions');if(!actions||$('#tournament-select'))return;
- const select=document.createElement('select');select.id='tournament-select';select.setAttribute('aria-label','Campeonato');select.style.cssText='max-width:125px;background:#171717;color:#f0ca67;border:1px solid #705820;border-radius:7px;padding:8px;font-size:11px';
- select.addEventListener('change',()=>{cloudTournamentId=select.value;loadCloudData();});
- const create=document.createElement('button');create.id='create-tournament';create.type='button';create.textContent='+ Torneo';create.className='btn btn-gold';create.style.cssText='padding:8px 10px;font-size:11px;white-space:nowrap;display:none';
+ const actions=$('.top-actions');if(!actions||$('#create-tournament'))return;
+ const create=document.createElement('button');create.id='create-tournament';create.type='button';create.textContent='+ Categoría';create.className='btn btn-gold';create.style.cssText='padding:8px 10px;font-size:11px;white-space:nowrap;display:'+(isAdmin()?'inline-flex':'none');
  create.addEventListener('click',async()=>{
   if(!isAdmin()){toast('Ingresá con el usuario organizador');return;}
-  const name=prompt('Nombre del campeonato (por ejemplo: Torneo La Gambeta +35):');
+  const name=prompt('Nombre de la categoría (por ejemplo: Masculino +30):');
   if(!name||!name.trim())return;
   create.disabled=true;
   try{
    const r=await cloud.from('tournaments').insert({name:name.trim(),is_published:true}).select('id,name,is_published').single();
    if(r.error)throw r.error;
-   cloudTournaments.push(r.data);select.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-   cloudTournamentId=r.data.id;select.value=cloudTournamentId;await loadCloudData();toast('Campeonato creado y visible para todos.');
+   cloudTournaments.push(r.data);cloudTournamentId=r.data.id;renderCategoryTabs();await loadCloudData();toast('Categoría creada y disponible para el público.');
   }catch(err){console.error(err);toast('No se pudo crear: '+(err.message||'revisá permisos de Supabase'));}
   finally{create.disabled=false;}
  });
- actions.insertBefore(create,actions.firstChild);actions.insertBefore(select,create.nextSibling);
+ actions.insertBefore(create,actions.firstChild);nav();
 }
 async function loadCloudData(){
  if(!cloudTournamentId)return;
@@ -851,15 +834,12 @@ async function startCloudApp(){
   await loadMarketingSettings();
   const t=await cloudRequest(()=>cloud.from('tournaments').select('id,name,is_published').order('name'),'la lista de campeonatos');
   cloudTournaments=t.data||[];
-  const picker=$('#tournament-select');
-  if(picker){picker.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');}
   if(!cloudTournaments.length){
    if(isAdmin())toast('Todavía no hay campeonatos. Usá + Torneo para crear el primero.');
    else toast('No hay campeonatos publicados o visibles para esta cuenta.');
    return;
   }
   cloudTournamentId=cloudTournaments[0].id;
-  if(picker)picker.value=cloudTournamentId;
    await loadCloudData();
  }catch(err){cloudError(err,'inicio');}
 }
@@ -900,10 +880,7 @@ $('#login-form').onsubmit=async e=>{
   // tener torneos privados que no eran visibles antes de iniciar sesión.
   const tournamentsResult=await cloudRequest(()=>cloud.from('tournaments').select('id,name,is_published').order('name'),'la lista de campeonatos');
   cloudTournaments=tournamentsResult.data||[];
-  const picker=$('#tournament-select');
-  if(picker)picker.innerHTML=cloudTournaments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
   if(!cloudTournaments.some(x=>x.id===cloudTournamentId))cloudTournamentId=cloudTournaments[0]?.id||null;
-  if(picker&&cloudTournamentId)picker.value=cloudTournamentId;
   $('#login-dialog').close();
   if(cloudTournamentId)await loadCloudData();
   render();
