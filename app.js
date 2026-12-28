@@ -23,19 +23,16 @@ function renderCategoryTabs(){
  const items=cloudTournaments.filter(t=>t&&t.id);
  if(!items.length){host.innerHTML='';host.classList.add('hidden');return;}
  const current=items.find(t=>t.id===cloudTournamentId)||items[0];
- host.innerHTML='<details class="category-select-wrap" id="tournament-picker"><summary class="btn btn-gold btn-small category-choice"><span>'+esc(current.name)+'</span><span class="category-select-arrow" aria-hidden="true">▾</span></summary><div class="category-picker-menu" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(t.id===cloudTournamentId?' selected':'')+'" data-tournament-id="'+esc(t.id)+'" role="menuitem">'+esc(t.name)+'</button>').join('')+'</div></details>';
+ host.innerHTML='<select id="tournament-picker" class="category-native-select" aria-label="Elegir campeonato">'+items.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===current.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select>';
  host.classList.remove('hidden');
  const picker=$('#tournament-picker');
- picker.querySelectorAll('[data-tournament-id]').forEach(option=>{
-  option.addEventListener('click',()=>{
-   const id=option.dataset.tournamentId;
-   picker.open=false;
-   if(!id||id===cloudTournamentId)return;
-   cloudTournamentId=id;
-   view='inicio';
-   render();
-   loadCloudData();
-  });
+ picker.addEventListener('change',()=>{
+  const id=picker.value;
+  if(!id||id===cloudTournamentId)return;
+  cloudTournamentId=id;
+  view='inicio';
+  render();
+  loadCloudData();
  });
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
@@ -844,6 +841,7 @@ async function startCloudApp(){
   await loadMarketingSettings();
   const t=await cloudRequest(()=>cloud.from('tournaments').select('id,name,is_published').order('name'),'la lista de campeonatos');
   cloudTournaments=t.data||[];
+  renderCategoryTabs();
   if(!cloudTournaments.length){
    if(isAdmin())toast('Todavía no hay campeonatos. Usá + Torneo para crear el primero.');
    else toast('No hay campeonatos publicados o visibles para esta cuenta.');
