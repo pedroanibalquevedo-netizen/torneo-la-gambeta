@@ -211,29 +211,41 @@ let newsSettingsAvailable=false;
 async function loadMarketingSettings(){
  if(!cloud)return;
  const c=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};
- // La lectura de noticias va separada del resto de la configuración:
- // una columna opcional ausente no debe bloquear las publicaciones.
+ const NEWS_CACHE_KEY='gambeta_news_posts_cache_v1';
+ // Mostrar las noticias guardadas en este dispositivo sin esperar a la red.
  try{
-  let core=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls,venue_video_urls,faq,prizes').eq('id',MARKETING_SETTINGS_ID).maybeSingle();
-  if(core.error)core=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls').eq('id',MARKETING_SETTINGS_ID).maybeSingle();
-  if(core.error)throw core.error;
-  if(core.data){
+  const cached=JSON.parse(localStorage.getItem(NEWS_CACHE_KEY)||'null');
+  if(Array.isArray(cached)&&!Array.isArray(c.newsPosts))c.newsPosts=cached;
+ }catch(_){}
+ if(view==='inicio'||view==='noticias')render();
+ // Configuración general y noticias se consultan en paralelo para no retrasar
+ // el carrusel por consultas que no intervienen en su contenido.
+ const [coreResult,newsResult]=await Promise.allSettled([
+  cloud.from('marketing_settings').select('days_and_times,venue_photo_urls,venue_video_urls,faq,prizes').eq('id',MARKETING_SETTINGS_ID).maybeSingle(),
+  cloud.from('marketing_settings').select('news_posts').eq('id',MARKETING_SETTINGS_ID).maybeSingle()
+ ]);
+ if(coreResult.status==='fulfilled'){
+  let core=coreResult.value;
+  if(core.error){
+   try{core=await cloud.from('marketing_settings').select('days_and_times,venue_photo_urls').eq('id',MARKETING_SETTINGS_ID).maybeSingle();}catch(_){}
+  }
+  if(!core.error&&core.data){
    c.daysAndTimes=core.data.days_and_times||'A confirmar';
    c.venuePhotoUrls=Array.isArray(core.data.venue_photo_urls)?core.data.venue_photo_urls:[];
    c.venueVideoUrls=Array.isArray(core.data.venue_video_urls)?core.data.venue_video_urls:[];
    c.faq=Array.isArray(core.data.faq)?core.data.faq:[];
    c.prizes=core.data.prizes&&typeof core.data.prizes==='object'?core.data.prizes:{team:[],individual:[]};
-  }
- }catch(err){console.warn('[La Gambeta] No se pudo cargar la configuración general.',err);}
- try{
-  const news=await cloud.from('marketing_settings').select('news_posts').eq('id',MARKETING_SETTINGS_ID).maybeSingle();
-  if(news.error)throw news.error;
+  }else if(core.error)console.warn('[La Gambeta] No se pudo cargar la configuración general.',core.error);
+ }else console.warn('[La Gambeta] No se pudo cargar la configuración general.',coreResult.reason);
+ if(newsResult.status==='fulfilled'&&!newsResult.value.error){
   newsSettingsAvailable=true;
-  c.newsPosts=Array.isArray(news.data?.news_posts)?news.data.news_posts:[];
- }catch(err){
+  c.newsPosts=Array.isArray(newsResult.value.data?.news_posts)?newsResult.value.data.news_posts:[];
+  try{localStorage.setItem(NEWS_CACHE_KEY,JSON.stringify(c.newsPosts));}catch(_){}
+ }else{
   newsSettingsAvailable=false;
-  console.error('[La Gambeta] No se pudo leer news_posts en marketing_settings.',err);
+  console.error('[La Gambeta] No se pudo leer news_posts en marketing_settings.',newsResult.status==='fulfilled'?newsResult.value.error:newsResult.reason);
  }
+ if(view==='inicio'||view==='noticias')render();
 }
 async function persistMarketingSettings(data){if(!isAdmin()||!cloud)throw new Error('Función exclusiva del administrador.');const c=marketingConfig(),payload={id:MARKETING_SETTINGS_ID,days_and_times:data.days??c.daysAndTimes??'A confirmar',venue_photo_urls:data.photos??c.venuePhotoUrls??[],venue_video_urls:data.videos??c.venueVideoUrls??[],faq:data.faq??c.faq??[],prizes:data.prizes??c.prizes??{team:[],individual:[]},updated_at:new Date().toISOString()};if(newsSettingsAvailable)payload.news_posts=data.newsPosts??c.newsPosts??[];const r=await cloud.from('marketing_settings').upsert(payload,{onConflict:'id'});if(r.error)throw r.error;const m=window.GAMBETA_MARKETING=window.GAMBETA_MARKETING||{};m.daysAndTimes=payload.days_and_times;m.venuePhotoUrls=payload.venue_photo_urls;m.venueVideoUrls=payload.venue_video_urls;m.faq=payload.faq;m.prizes=payload.prizes;if(newsSettingsAvailable)m.newsPosts=payload.news_posts;renderMarketing();toast('Información comercial actualizada.');}
 async function saveMarketingContent(){const days=$('#venue-days-input')?.value.trim()||'A confirmar',faq=[];for(let i=0;i<8;i++){const q=$('#faq-q-'+i)?.value.trim()||'',a=$('#faq-a-'+i)?.value.trim()||'';if(q||a){if(!q||!a)throw Error('Completá la pregunta y la respuesta de cada fila que uses.');faq.push({question:q,answer:a});}}const prizes={team:($('#prize-team-input')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean),individual:($('#prize-individual-input')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean)};await persistMarketingSettings({days,faq,prizes});}
@@ -860,4 +872,4 @@ $('#login-form').onsubmit=async e=>{
  }
 };
 $('#logout').onclick=async()=>{await cloud.auth.signOut();db.session=null;nav();render();toast('Sesión cerrada');};
-startCloudApp();
+render(); // Pintar la interfaz local inmediatamente, sin esperar a Supabase.\nstartCloudApp();
