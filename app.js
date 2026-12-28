@@ -4,6 +4,8 @@ const $$=s=>[...document.querySelectorAll(s)];
 const blank=()=>({admin:null,delegates:[],teams:[],matches:[],scorers:[],fair:[],matchCards:[],sanctions:[],referees:[],rounds:1,season:'Torneo La Gambeta',session:null});
 const storedDb=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(err){console.warn('[La Gambeta] Datos locales antiguos dañados; se inicia con una base limpia.',err);return null;}})();
 let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null, keepEditOpen=false, matchCardsMatch=null;
+// Disponible antes del primer render: nav() consulta esta lista.
+let cloudTournaments=[];
 for(const key of ['delegates','teams','matches','scorers','fair','matchCards','sanctions','referees'])if(!Array.isArray(db[key]))db[key]=[];
 if(!Number.isFinite(Number(db.rounds)))db.rounds=1;
 db.session=null; // La sesión válida siempre se recupera desde Supabase.
@@ -693,7 +695,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigat
 const SB_URL='https://yhhdcqiqhpyqyknmribf.supabase.co';
 const SB_KEY='sb_publishable__tLIKlewti_fWCezGXIP0A_u1vb5TJV';
 const cloud=window.supabase?.createClient ? window.supabase.createClient(SB_URL,SB_KEY) : null;
-let cloudReady=false, cloudBusy=false, cloudSavePending=false, cloudSaveRunning=false, cloudLoadToken=0, cloudTournamentId=null, cloudLoadedTournamentId=null, cloudTournaments=[];
+let cloudReady=false, cloudBusy=false, cloudSavePending=false, cloudSaveRunning=false, cloudLoadToken=0, cloudTournamentId=null, cloudLoadedTournamentId=null;
 function cloudError(err,where){console.error('[La Gambeta / Supabase]',where,err);toast('No se pudo sincronizar: '+(err?.message||'revisá la conexión'));}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function retryableCloudError(err){
