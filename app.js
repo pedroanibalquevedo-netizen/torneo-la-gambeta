@@ -918,4 +918,5 @@ $('#login-form').onsubmit=async e=>{
  }
 };
 $('#logout').onclick=async()=>{await cloud.auth.signOut();db.session=null;nav();render();toast('Sesión cerrada');};
-render(); // Pintar la interfaz local inmediatamente, sin esperar a Supabase.\nstartCloudApp();
+render(); // Pintar la interfaz local inmediatamente, sin esperar a Supabase.
+startCloudApp();
