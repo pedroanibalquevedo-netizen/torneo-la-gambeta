@@ -655,7 +655,7 @@ async function downloadRankingPng(kind,round=null){
   ctx.fillStyle=i%2?'#171717':'#222019';ctx.fillRect(pad,y,width-pad*2,rowH);x=pad;
   entry.cells.forEach((value,j)=>{
    ctx.textAlign='left';ctx.fillStyle=j===0?'#e7bd57':'#f2f0e9';
-   if(j===1&&entry.teamId&&kind!=='goleadores'){
+   if(((j===1&&kind!=='goleadores')||(j===2&&kind==='goleadores'))&&entry.teamId){
     drawExportTeamCrest(ctx,teamCrests[i],x+10,y+7,58);
     ctx.font='700 20px Arial';let name=String(value??''),max=cols[j][1]-88;while(ctx.measureText(name).width>max&&name.length>3)name=name.slice(0,-2)+'…';ctx.fillText(name,x+78,y+45);
    }else{
