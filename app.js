@@ -584,7 +584,7 @@ async function downloadFixturePng(round=null){
  const matches=db.matches.filter(m=>round===null||Number(m.round)===Number(round)).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||''))||teamName(a.home).localeCompare(teamName(b.home)));
  if(!matches.length){toast('No hay partidos para exportar.');return;}
  const rounds=[...new Set(matches.map(m=>m.round))].sort((a,b)=>a-b),width=1400,pad=76,headerH=330,rowH=126,roundH=76,footerH=110,height=pad+headerH+matches.length*rowH+rounds.length*roundH+footerH;
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
+ const exportScale=2;const canvas=document.createElement('canvas');canvas.width=width*exportScale;canvas.height=height*exportScale;const ctx=canvas.getContext('2d');ctx.scale(exportScale,exportScale);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#17140d');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  ctx.strokeStyle='rgba(217,170,50,.35)';ctx.lineWidth=3;ctx.strokeRect(28,28,width-56,height-56);
  const [brandLogo,...crestImages]=await Promise.all([loadExportImage('logo.webp'),...matches.flatMap(m=>[loadExportImage(db.teams.find(t=>t.id===m.home)?.logo),loadExportImage(db.teams.find(t=>t.id===m.away)?.logo)])]);
@@ -643,7 +643,7 @@ async function downloadRankingPng(kind,round=null){
  }else return;
  if(!rows.length){toast('Todavía no hay datos para descargar.');return;}
  const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=74,headerH=350,pad=60,height=pad+headerH+58+rows.length*rowH+150;
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
+ const exportScale=2;const canvas=document.createElement('canvas');canvas.width=width*exportScale;canvas.height=height*exportScale;const ctx=canvas.getContext('2d');ctx.scale(exportScale,exportScale);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#19160f');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  ctx.strokeStyle='rgba(217,170,50,.35)';ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
  const [brandLogo,...teamCrests]=await Promise.all([loadExportImage('logo.webp'),...rows.map(row=>loadExportImage(db.teams.find(t=>t.id===row.teamId)?.logo))]);
