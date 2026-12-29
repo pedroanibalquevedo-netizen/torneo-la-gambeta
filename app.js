@@ -78,7 +78,7 @@ function normalizeInstagramUrl(value){
  const raw=String(value||'').trim();if(!raw)return '';
  try{const url=new URL(raw);if(!['instagram.com','www.instagram.com'].includes(url.hostname.toLowerCase()))return '';const parts=url.pathname.split('/').filter(Boolean);if(!['p','reel','tv'].includes(parts[0])||!parts[1])return '';return 'https://www.instagram.com/'+parts[0]+'/'+parts[1]+'/';}catch(_){return '';}
 }
-function instagramEmbedMarkup(value){const url=normalizeInstagramUrl(value);if(!url)return '';return '<div class="news-instagram"><blockquote class="instagram-media" data-instgrm-permalink="'+esc(url)+'?utm_source=ig_embed&amp;utm_campaign=loading" data-instgrm-version="14"><a href="'+esc(url)+'" target="_blank" rel="noopener">Ver publicación en Instagram</a></blockquote></div>';}
+function instagramEmbedMarkup(value){const url=normalizeInstagramUrl(value);if(!url)return '';const embed=url+'embed/captioned/';return '<div class="news-instagram"><iframe class="news-instagram-frame" src="'+esc(embed)+'" title="Vista previa de Instagram" loading="lazy" allowtransparency="true" scrolling="no" frameborder="0" referrerpolicy="strict-origin-when-cross-origin"></iframe><a class="news-instagram-open" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Abrir publicación en Instagram ↗</a></div>';}
 function processInstagramEmbeds(){if(!document.querySelector('.instagram-media'))return;if(window.instgrm?.Embeds?.process){window.instgrm.Embeds.process();return;}if(document.querySelector('script[data-gambeta-instagram]'))return;const script=document.createElement('script');script.async=true;script.src='https://www.instagram.com/embed.js';script.dataset.gambetaInstagram='1';script.onload=()=>window.instgrm?.Embeds?.process?.();document.body.appendChild(script);}
 window.shareNewsPost=async function(button){const card=button.closest('.news-card');if(!card)return;const url=location.href.split('#')[0]+'#'+encodeURIComponent(card.id);const title=card.querySelector('h3')?.textContent||'Torneo La Gambeta';const shareData={title,text:title+' — Torneo La Gambeta',url};try{if(navigator.share)await navigator.share(shareData);else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);toast('Enlace copiado para compartir.');}else{window.prompt('Copiá el enlace para compartir:',url);}}catch(err){if(err?.name!=='AbortError')toast('No se pudo compartir el enlace.');}};
 function newsSlideStep(rail){const slide=rail?.querySelector('.news-slide');return slide?slide.getBoundingClientRect().width+parseFloat(getComputedStyle(rail.querySelector('.news-track')).columnGap||'0'):rail?.clientWidth||0;}
@@ -581,28 +581,68 @@ function fixtureView(){
  const exportBtn=visibleMatches.length?'<button class="btn btn-gold btn-small" type="button" onclick="downloadFixturePng()">⬇ Descargar fixture general (PNG)</button>':'';
  return `${sectionHead('Fixture','Calendario oficial de partidos',`<div class="actions fixture-actions">${exportBtn}${isAdmin()?'<button class="btn btn-ghost btn-small" data-act="generate">Generar fixture</button><button class="btn btn-ghost btn-small" data-act="add-match">+ Partido</button>':''}</div>`)}${html||'<div class="empty"><b>Fixture todavía no generado</b>Cuando el organizador termine de cargar los equipos, podrá generar las fechas automáticamente.</div>'}`;
 }
-function standings(){
- let arr=db.teams.map(t=>{let s={id:t.id,name:t.name,logo:t.logo,pj:0,pg:0,pe:0,pp:0,gf:0,gc:0,pts:0};db.matches.filter(m=>m.status==='jugado').forEach(m=>{if(m.home!==t.id&&m.away!==t.id)return;s.pj++;let own=m.home===t.id?+m.hg:+m.ag,opp=m.home===t.id?+m.ag:+m.hg;s.gf+=own;s.gc+=opp;if(own>opp){s.pg++;s.pts+=3}else if(own===opp){s.pe++;s.pts++}else s.pp++});s.dg=s.gf-s.gc;return s});
+function standings(upToRound=null){
+ let arr=db.teams.map(t=>{let s={id:t.id,name:t.name,logo:t.logo,pj:0,pg:0,pe:0,pp:0,gf:0,gc:0,pts:0};db.matches.filter(m=>m.status==='jugado'&&(upToRound===null||Number(m.round||1)<=Number(upToRound))).forEach(m=>{if(m.home!==t.id&&m.away!==t.id)return;s.pj++;let own=m.home===t.id?+m.hg:+m.ag,opp=m.home===t.id?+m.ag:+m.hg;s.gf+=own;s.gc+=opp;if(own>opp){s.pg++;s.pts+=3}else if(own===opp){s.pe++;s.pts++}else s.pp++});s.dg=s.gf-s.gc;return s});
  return arr.sort((a,b)=>b.pts-a.pts||b.dg-a.dg||b.gf-a.gf||a.name.localeCompare(b.name));
 }
-function tableView(){let visibleStandings=standings();let rows=visibleStandings.map((t,i)=>`<tr><td><b>${i+1}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td>${t.pg}</td><td>${t.pe}</td><td>${t.pp}</td><td>${t.gf}</td><td>${t.gc}</td><td>${t.dg}</td><td><b style="color:var(--gold2)">${t.pts}</b></td></tr>`).join('');
- return `${sectionHead('Tabla de posiciones','Actualizada automáticamente con los resultados')}${rows?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><b>Sin posiciones todavía</b>Cargá equipos y resultados para ver la tabla.</div>'}`;
+function rankingRounds(){return [...new Set(db.matches.map(m=>Number(m.round||1)).filter(Number.isFinite))].sort((a,b)=>a-b);}
+function rankingExportButtons(kind){return rankingRounds().map(r=>'<button class="btn btn-outline btn-small" type="button" onclick="downloadRankingPng(\''+kind+'\','+r+')">⬇ Fecha '+r+'</button>').join('');}
+function downloadRankingPng(kind,round=null){
+ const cols=[],rows=[];let title='',subtitle='';
+ if(kind==='tabla'){
+  title='TABLA DE POSICIONES';subtitle=round===null?'Acumulado general':'Acumulado hasta la fecha '+round;
+  cols.push(['#',55],['Equipo',430],['PJ',85],['PG',85],['PE',85],['PP',85],['GF',85],['GC',85],['DG',85],['Pts',95]);
+  standings(round).forEach((t,i)=>rows.push([String(i+1),t.name,t.pj,t.pg,t.pe,t.pp,t.gf,t.gc,t.dg,t.pts]));
+ }else if(kind==='valla'){
+  title='VALLA MENOS VENCIDA';subtitle=round===null?'Acumulado general':'Acumulado hasta la fecha '+round;
+  const data=standings(round).sort((a,b)=>a.pj===0&&b.pj>0?1:b.pj===0&&a.pj>0?-1:a.gc-b.gc||a.name.localeCompare(b.name));
+  cols.push(['#',65],['Equipo',600],['PJ',130],['GC',130]);
+  data.forEach((t,i)=>rows.push([t.pj?String(i+1):'—',t.name,t.pj,t.gc]));
+ }else if(kind==='goleadores'){
+  title='TABLA DE GOLEADORES';subtitle='Acumulado disponible del campeonato';
+  cols.push(['#',75],['Jugador',520],['Equipo',500],['Goles',150]);
+  [...db.scorers].sort((a,b)=>Number(b.goals)-Number(a.goals)).forEach((x,i)=>rows.push([String(i+1),x.name,teamName(x.teamId),Number(x.goals)||0]));
+ }else if(kind==='fair'){
+  title='FAIR PLAY';subtitle='Acumulado disponible · Amarilla 1 punto · Roja 3 puntos';
+  cols.push(['#',75],['Equipo',600],['Amarillas',160],['Rojas',130],['Puntos',130]);
+  fairPlayRows().forEach((x,i)=>rows.push([String(i+1),x.name,x.yellow,x.red,x.score]));
+ }else return;
+ if(!rows.length){toast('Todavía no hay datos para descargar.');return;}
+ const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=66,headerH=300,pad=60,height=pad+headerH+rows.length*rowH+110;
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
+ const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#19160f');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+ ctx.strokeStyle='rgba(217,170,50,.28)';ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
+ ctx.textAlign='left';ctx.fillStyle='#f0ca67';ctx.font='800 27px Arial';ctx.fillText('TORNEO LA GAMBETA',pad,pad+24);
+ ctx.fillStyle='#f6f5f1';ctx.font='900 58px Impact,Arial';ctx.fillText(title,pad,pad+100);
+ ctx.fillStyle='#aaa69c';ctx.font='500 23px Arial';ctx.fillText(subtitle,pad,pad+150);
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,pad+180,180,6);
+ let y=pad+headerH,x=pad;
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,y,width-pad*2,58);ctx.fillStyle='#17120a';ctx.font='900 19px Arial';
+ cols.forEach(([label,w])=>{ctx.textAlign='left';ctx.fillText(label,pad+x-pad+12,y+36);x+=w;});y+=58;
+ rows.forEach((row,i)=>{ctx.fillStyle=i%2?'#171717':'#222019';ctx.fillRect(pad,y,width-pad*2,rowH);x=pad;row.forEach((value,j)=>{ctx.textAlign='left';ctx.fillStyle=j===0?'#e7bd57':'#f2f0e9';ctx.font=j===1?'700 20px Arial':'600 19px Arial';let max=cols[j][1]-22,txt=String(value??'');while(ctx.measureText(txt).width>max&&txt.length>3)txt=txt.slice(0,-2)+'…';ctx.fillText(txt,x+12,y+40);x+=cols[j][1];});y+=rowH;});
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,height-pad-48,width-pad*2,2);ctx.fillStyle='#aaa69c';ctx.font='600 16px Arial';ctx.textAlign='left';ctx.fillText('TORNEO LA GAMBETA · FÚTBOL 9 · LA PLATA',pad,height-pad-16);
+ canvas.toBlob(blob=>{if(!blob){toast('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='la-gambeta-'+kind+(round===null?'-general':'-hasta-fecha-'+round)+'.png';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Imagen PNG descargada.');},'image/png');
+}
+function fairPlayRows(){
+ return db.teams.map(t=>{let f=db.fair.filter(x=>x.teamId===t.id),actas=(db.matchCards||[]).filter(x=>x.teamId===t.id);let yellow=f.reduce((a,x)=>a+(+x.yellow||0),0)+actas.filter(x=>x.cardType==='yellow').length;let red=f.reduce((a,x)=>a+(+x.red||0),0)+actas.filter(x=>x.cardType==='red').length;return {...t,yellow,red,score:yellow+red*3};}).sort((a,b)=>a.score-b.score);
+}
+function tableView(){
+ let visibleStandings=standings();let rows=visibleStandings.map((t,i)=>'<tr><td><b>'+(i+1)+'</b></td><td><span class="team-cell">'+img(t.logo)+esc(t.name)+'</span></td><td>'+t.pj+'</td><td>'+t.pg+'</td><td>'+t.pe+'</td><td>'+t.pp+'</td><td>'+t.gf+'</td><td>'+t.gc+'</td><td>'+t.dg+'</td><td><b style="color:var(--gold2)">'+t.pts+'</b></td></tr>').join('');
+ const downloads='<div class="actions fixture-actions"><button class="btn btn-gold btn-small" type="button" onclick="downloadRankingPng(\'tabla\')">⬇ Descargar general (PNG)</button>'+rankingExportButtons('tabla')+'</div>';
+ return sectionHead('Tabla de posiciones','Actualizada automáticamente con los resultados',downloads)+(rows?'<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty"><b>Sin posiciones todavía</b>Cargá equipos y resultados para ver la tabla.</div>');
 }
 function cleanSheetView(){
- let rows=standings().sort((a,b)=>{
-  if(a.pj===0&&b.pj>0)return 1;
-  if(b.pj===0&&a.pj>0)return -1;
-  return a.gc-b.gc||a.name.localeCompare(b.name);
- });
- const html=rows.map((t,i)=>`<tr><td><b>${t.pj>0?i+1:'—'}</b></td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.pj}</td><td><b style="color:var(--gold2)">${t.gc}</b></td></tr>`).join('');
- return `${sectionHead('Valla menos vencida','Ranking de equipos ordenado por menor cantidad de goles recibidos')}${html?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>GC</th></tr></thead><tbody>${html}</tbody></table></div><p class="muted">Se actualiza automáticamente al cargar o modificar resultados. Los equipos que todavía no jugaron figuran al final, sin posición.</p>`:'<div class="empty"><b>Sin equipos cargados</b>Cuando se carguen equipos y resultados, aparecerá el ranking.</div>'}`;
+ let rows=standings().sort((a,b)=>a.pj===0&&b.pj>0?1:b.pj===0&&a.pj>0?-1:a.gc-b.gc||a.name.localeCompare(b.name));
+ const html=rows.map((t,i)=>'<tr><td><b>'+(t.pj>0?i+1:'—')+'</b></td><td><span class="team-cell">'+img(t.logo)+esc(t.name)+'</span></td><td>'+t.pj+'</td><td><b style="color:var(--gold2)">'+t.gc+'</b></td></tr>').join('');
+ const downloads='<div class="actions fixture-actions"><button class="btn btn-gold btn-small" type="button" onclick="downloadRankingPng(\'valla\')">⬇ Descargar general (PNG)</button>'+rankingExportButtons('valla')+'</div>';
+ return sectionHead('Valla menos vencida','Ranking de equipos ordenado por menor cantidad de goles recibidos',downloads)+(html?'<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>PJ</th><th>GC</th></tr></thead><tbody>'+html+'</tbody></table></div><p class="muted">Se actualiza automáticamente al cargar o modificar resultados. Los equipos que todavía no jugaron figuran al final, sin posición.</p>':'<div class="empty"><b>Sin equipos cargados</b>Cuando se carguen equipos y resultados, aparecerá el ranking.</div>');
 }
 function scorersView(){
  let list=[...db.scorers].sort((a,b)=>b.goals-a.goals);
- return `${sectionHead('Tabla de goleadores','Ranking de jugadores y goles',adminBtn('+ Cargar goleador','add-scorer'))}${list.map((s,i)=>`<div class="panel player-row"><span class="rank">${i+1}</span>${s.photo?`<img class="avatar" src="${s.photo}">`:'<span class="avatar" style="display:grid;place-items:center">⚽</span>'}<div class="player-main"><b>${esc(s.name)}</b><small>${esc(teamName(s.teamId))}</small></div><span class="goals">${s.goals}</span>${isAdmin()?`<button class="btn btn-ghost btn-small" data-act="edit-scorer" data-id="${s.id}">Editar</button>`:''}</div>`).join('')||'<div class="empty"><b>Sin goleadores cargados</b>El organizador podrá registrar jugadores y sus goles.</div>'}`;
+ const downloads='<div class="actions"><button class="btn btn-gold btn-small" type="button" onclick="downloadRankingPng(\'goleadores\')">⬇ Descargar goleadores (PNG)</button></div>';
+ return sectionHead('Tabla de goleadores','Ranking de jugadores y goles',adminBtn('+ Cargar goleador','add-scorer')+downloads)+ (list.map((s,i)=>'<div class="panel player-row"><span class="rank">'+(i+1)+'</span>'+(s.photo?'<img class="avatar" src="'+esc(s.photo)+'">':'<span class="avatar" style="display:grid;place-items:center">⚽</span>')+'<div class="player-main"><b>'+esc(s.name)+'</b><small>'+esc(teamName(s.teamId))+'</small></div><span class="goals">'+s.goals+'</span>'+(isAdmin()?'<button class="btn btn-ghost btn-small" data-act="edit-scorer" data-id="'+esc(s.id)+'">Editar</button>':'')+'</div>').join('')||'<div class="empty"><b>Sin goleadores cargados</b>El organizador podrá registrar jugadores y sus goles.</div>');
 }
-
-function sanctionsView(){
+function sanctionsView(){function sanctionsView(){
  const rows=db.sanctions||[];
  const active=rows.filter(s=>s.servedDates<s.totalDates),done=rows.filter(s=>s.servedDates>=s.totalDates);
  const card=s=>'<div class="panel"><div class="player-row"><div class="player-main"><b>'+esc(s.playerName)+'</b><small>'+esc(teamName(s.teamId))+' · '+esc(s.reason||'Sin motivo indicado')+'</small></div><span class="badge">'+Math.min(s.servedDates,s.totalDates)+'/'+s.totalDates+' fechas</span></div><p class="muted">'+(s.servedDates>=s.totalDates?'Suspensión cumplida':'Pendientes: '+(s.totalDates-s.servedDates)+' fecha(s)')+'</p>'+(isAdmin()?'<div class="actions">'+(s.servedDates<s.totalDates?'<button class="btn btn-gold btn-small" data-sanction-serve="'+s.id+'">+ Cumplió una fecha</button>':'')+'<button class="btn btn-danger btn-small" data-sanction-delete="'+s.id+'">Eliminar</button></div>':'')+'</div>';
@@ -634,15 +674,9 @@ async function deleteSanction(id){
 }
 
 function fairView(){
- let visibleTeams=db.teams;
- let rows=visibleTeams.map(t=>{
-  let f=db.fair.filter(x=>x.teamId===t.id);
-  let actas=(db.matchCards||[]).filter(x=>x.teamId===t.id);
-  let yellow=f.reduce((a,x)=>a+(+x.yellow||0),0)+actas.filter(x=>x.cardType==='yellow').length;
-  let red=f.reduce((a,x)=>a+(+x.red||0),0)+actas.filter(x=>x.cardType==='red').length;
-  return {...t,yellow,red,score:yellow+red*3};
- }).sort((a,b)=>a.score-b.score);
- return `${sectionHead('Fair Play','Tabla disciplinaria · menos puntos es mejor',adminBtn('+ Cargar tarjetas','add-fair'))}${rows.length?`<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Amarillas</th><th>Rojas</th><th>Puntos disciplina</th><th>Detalle</th></tr></thead><tbody>${rows.map((t,i)=>`<tr><td>${i+1}</td><td><span class="team-cell">${img(t.logo)}${esc(t.name)}</span></td><td>${t.yellow}</td><td>${t.red}</td><td><b style="color:var(--gold2)">${t.score}</b></td><td><button class="btn btn-ghost btn-small" data-history="${t.id}">Ver historial</button></td></tr>`).join('')}</tbody></table></div><p class="muted">El detalle permite consultar las tarjetas registradas en cada acta y las cantidades cargadas manualmente. Criterio: amarilla = 1 punto; roja = 3 puntos.</p>`:'<div class="empty"><b>Sin equipos</b>Cargá los equipos para iniciar el Fair Play.</div>'}`;
+ let rows=fairPlayRows();
+ const downloads='<div class="actions"><button class="btn btn-gold btn-small" type="button" onclick="downloadRankingPng(\'fair\')">⬇ Descargar Fair Play (PNG)</button></div>';
+ return sectionHead('Fair Play','Tabla disciplinaria · menos puntos es mejor',adminBtn('+ Cargar tarjetas','add-fair')+downloads)+(rows.length?'<div class="table-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Amarillas</th><th>Rojas</th><th>Puntos disciplina</th><th>Detalle</th></tr></thead><tbody>'+rows.map((t,i)=>'<tr><td>'+(i+1)+'</td><td><span class="team-cell">'+img(t.logo)+esc(t.name)+'</span></td><td>'+t.yellow+'</td><td>'+t.red+'</td><td><b style="color:var(--gold2)">'+t.score+'</b></td><td><button class="btn btn-ghost btn-small" data-history="'+esc(t.id)+'">Ver historial</button></td></tr>').join('')+'</tbody></table></div><p class="muted">El detalle permite consultar las tarjetas registradas en cada acta y las cantidades cargadas manualmente. Criterio: amarilla = 1 punto; roja = 3 puntos.</p>':'<div class="empty"><b>Sin equipos</b>Cargá los equipos para iniciar el Fair Play.</div>');
 }
 function teamDisciplineHistory(teamId){
  const team=db.teams.find(t=>t.id===teamId);if(!team)return;
