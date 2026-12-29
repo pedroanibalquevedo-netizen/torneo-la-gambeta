@@ -147,11 +147,15 @@ async function newsImageDataUrl(file){
  try{
   const image=new Image();
   image.decoding='async';
-  image.src=objectUrl;
+  // Registrar los eventos antes de asignar src evita perder el evento load
+  // en WebView de Android cuando la imagen se decodifica muy rápido.
+  await new Promise((resolve,reject)=>{
+   image.onload=()=>resolve();
+   image.onerror=()=>reject(new Error('No se pudo abrir la imagen seleccionada.'));
+   image.src=objectUrl;
+  });
   if(typeof image.decode==='function'){
-   try{await image.decode();}catch(_){await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('No se pudo abrir la imagen seleccionada.'));});}
-  }else{
-   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('No se pudo abrir la imagen seleccionada.'));});
+   try{await image.decode();}catch(_){/* onload ya confirmó que la imagen está disponible. */}
   }
   let width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
   if(!width||!height)throw new Error('La imagen seleccionada no tiene dimensiones válidas.');
@@ -268,6 +272,29 @@ async function saveNewsEdit(button){
 }
 function handleNewsSave(button){saveNewsEdit(button).catch(err=>toast('No se pudo guardar: '+(err.message||'revisá la conexión')));}
 function handleNewsDelete(button){deleteNewsPost(button);}
+window.recoverNewsImage=async function(img){
+ if(!img||img.dataset.newsRecovery==='done'||!cloud)return;
+ img.dataset.newsRecovery='done';
+ try{
+  const raw=String(img.getAttribute('src')||'');
+  if(!raw||raw.startsWith('data:')||raw.startsWith('blob:'))return;
+  const url=new URL(raw,location.href);
+  const markers=['/storage/v1/object/public/'+NEWS_MEDIA_BUCKET+'/','/object/public/'+NEWS_MEDIA_BUCKET+'/'];
+  let path='';
+  for(const marker of markers){
+   const pos=url.pathname.indexOf(marker);
+   if(pos>=0){path=decodeURIComponent(url.pathname.slice(pos+marker.length));break;}
+  }
+  if(!path)return;
+  const result=await cloud.storage.from(NEWS_MEDIA_BUCKET).createSignedUrl(path,3600);
+  if(result.error||!result.data?.signedUrl)throw result.error||new Error('No se pudo recuperar la imagen.');
+  img.dataset.newsRecovery='retried';
+  img.src=result.data.signedUrl;
+ }catch(err){
+  console.warn('[La Gambeta] No se pudo recuperar una imagen de noticia.',err);
+  img.dataset.newsRecovery='failed';
+ }
+};
 window.handleNewsPublish=async function(button){
  const status=document.getElementById('news-publish-status');
  if(!button||button.disabled)return;
@@ -360,6 +387,13 @@ async function loadMarketingSettings(){
    return;
   }
   const row=result.value.data;
+  // La consulta exitosa confirma que news_posts existe aunque todavía no
+  // haya una fila "main". En ese caso se habilita el formulario y la
+  // primera publicación puede crear la fila.
+  if(field==='news_posts'){
+   newsSettingsAvailable=true;
+   if(!row){c[key]=[];changed=true;return;}
+  }
   if(!row||!(field in row))return;
   const value=row[field];
   if(type==='array'){c[key]=Array.isArray(value)?value:[];}
