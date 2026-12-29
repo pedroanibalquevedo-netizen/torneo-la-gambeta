@@ -545,30 +545,64 @@ function teamsView(){
  let cards=teams.map(t=>`<div class="panel team-card">${img(t.logo,'team-logo')}<div style="flex:1"><div class="team-name">${esc(t.name)}</div><div class="muted">${esc(t.delegate||'Delegado no asignado')} · ${t.players?.length||0} jugadores</div></div>${isAdmin()?`<div class="actions"><button class="btn btn-ghost btn-small" data-act="edit-team" data-id="${t.id}">Editar</button><button class="btn btn-danger btn-small" data-act="delete-team" data-id="${t.id}">Quitar</button></div>`:''}</div>`).join('');
  return `${sectionHead('Equipos','Clubes y planteles participantes',adminBtn('+ Agregar equipo','add-team'))}${cards||'<div class="empty"><b>No hay equipos cargados</b>El organizador podrá agregar los participantes desde su acceso.</div>'}`;
 }
+function exportCategoryName(){
+ const current=(cloudTournaments||[]).find(t=>String(t.id)===String(cloudTournamentId));
+ return String(current?.name||db.season||'Categoría').toUpperCase();
+}
+function loadExportImage(src){
+ return new Promise(resolve=>{
+  if(!src)return resolve(null);
+  const image=new Image();
+  if(!String(src).startsWith('data:'))image.crossOrigin='anonymous';
+  image.onload=()=>resolve(image);
+  image.onerror=()=>resolve(null);
+  image.src=src;
+ });
+}
+function drawContainedImage(ctx,image,x,y,w,h){
+ if(!image)return;
+ const scale=Math.min(w/image.width,h/image.height),dw=image.width*scale,dh=image.height*scale;
+ ctx.drawImage(image,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+}
+function drawExportTeamCrest(ctx,image,x,y,size){
+ ctx.save();ctx.fillStyle='#f7f4eb';ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#d9aa32';ctx.lineWidth=3;ctx.stroke();
+ if(image){ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2-4,0,Math.PI*2);ctx.clip();drawContainedImage(ctx,image,x+5,y+5,size-10,size-10);ctx.restore();}
+ else{ctx.fillStyle='#17120a';ctx.font='bold '+Math.round(size*.42)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⚽',x+size/2,y+size/2);}
+ ctx.restore();
+}
+function drawExportBrand(ctx,width,pad,logo,title,subtitle){
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.fillStyle='#f0ca67';ctx.font='800 27px Arial';ctx.fillText('TORNEO LA GAMBETA',pad,pad+28);
+ ctx.fillStyle='#f6f5f1';ctx.font='900 58px Impact,Arial';ctx.fillText(title,pad,pad+105);
+ ctx.fillStyle='#d9aa32';ctx.fillRect(pad,pad+132,190,6);
+ ctx.fillStyle='#e9d9b1';ctx.font='800 24px Arial';ctx.fillText(subtitle,pad,pad+178);
+ ctx.fillStyle='#aaa69c';ctx.font='600 18px Arial';ctx.fillText(exportCategoryName(),pad,pad+220);
+ ctx.save();ctx.fillStyle='rgba(217,170,50,.12)';ctx.beginPath();ctx.roundRect(width-330,pad-5,250,250,18);ctx.fill();ctx.strokeStyle='#d9aa32';ctx.lineWidth=2;ctx.stroke();drawContainedImage(ctx,logo,width-310,pad+8,210,210);ctx.restore();
+}
 async function downloadFixturePng(round=null){
  const matches=db.matches.filter(m=>round===null||Number(m.round)===Number(round)).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||''))||teamName(a.home).localeCompare(teamName(b.home)));
  if(!matches.length){toast('No hay partidos para exportar.');return;}
- const rounds=[...new Set(matches.map(m=>m.round))].sort((a,b)=>a-b),width=1400,pad=76,headerH=310,rowH=112,roundH=76,footerH=110,height=pad+headerH+matches.length*rowH+rounds.length*roundH+footerH;
+ const rounds=[...new Set(matches.map(m=>m.round))].sort((a,b)=>a-b),width=1400,pad=76,headerH=330,rowH=126,roundH=76,footerH=110,height=pad+headerH+matches.length*rowH+rounds.length*roundH+footerH;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#17140d');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
- ctx.strokeStyle='rgba(217,170,50,.2)';ctx.lineWidth=2;ctx.strokeRect(28,28,width-56,height-56);
- ctx.fillStyle='rgba(217,170,50,.045)';ctx.beginPath();ctx.arc(width/2,height*.53,420,0,Math.PI*2);ctx.fill();
- ctx.textAlign='left';ctx.fillStyle='#f0ca67';ctx.font='800 28px Arial';ctx.fillText('TORNEO LA GAMBETA',pad,pad+24);
- ctx.fillStyle='#f6f5f1';ctx.font='900 78px Impact,Arial';ctx.fillText(round===null?'FIXTURE GENERAL':'FIXTURE · FECHA '+round,pad,pad+112);
- ctx.fillStyle='#aaa69c';ctx.font='500 26px Arial';ctx.fillText(String(db.season||'TORNEO DE FÚTBOL 9').toUpperCase(),pad,pad+164);
- ctx.fillStyle='#d9aa32';ctx.fillRect(pad,pad+194,190,7);ctx.fillStyle='#aaa69c';ctx.font='500 21px Arial';ctx.fillText(matches.length+' PARTIDOS  ·  '+rounds.length+' '+(rounds.length===1?'FECHA':'FECHAS'),pad,pad+246);
- let y=pad+headerH;const logo=new Image();logo.src='logo.webp';
- try{await new Promise((resolve,reject)=>{logo.onload=resolve;logo.onerror=reject;});ctx.save();ctx.globalAlpha=.10;ctx.drawImage(logo,width-330,pad+10,220,220);ctx.restore();}catch(_){}
+ ctx.strokeStyle='rgba(217,170,50,.35)';ctx.lineWidth=3;ctx.strokeRect(28,28,width-56,height-56);
+ const [brandLogo,...crestImages]=await Promise.all([loadExportImage('logo.webp'),...matches.flatMap(m=>[loadExportImage(db.teams.find(t=>t.id===m.home)?.logo),loadExportImage(db.teams.find(t=>t.id===m.away)?.logo)])]);
+ drawExportBrand(ctx,width,pad,brandLogo,round===null?'FIXTURE GENERAL':'FIXTURE · FECHA '+round,matches.length+' PARTIDOS  ·  '+rounds.length+' '+(rounds.length===1?'FECHA':'FECHAS'));
+ let y=pad+headerH,crestIndex=0;
  for(const r of rounds){
   ctx.fillStyle='#d9aa32';ctx.fillRect(pad,y,width-pad*2,54);ctx.fillStyle='#17120a';ctx.font='900 29px Impact,Arial';ctx.textAlign='left';ctx.fillText('FECHA '+r,pad+22,y+37);
   ctx.textAlign='right';ctx.font='700 17px Arial';ctx.fillText(matches.filter(m=>Number(m.round)===Number(r)).length+' PARTIDOS',width-pad-22,y+34);y+=roundH;
   for(const m of matches.filter(m=>Number(m.round)===Number(r))){
-   ctx.fillStyle='#151515';ctx.fillRect(pad,y,width-pad*2,rowH-12);ctx.strokeStyle='rgba(217,170,50,.22)';ctx.lineWidth=1;ctx.strokeRect(pad,y,width-pad*2,rowH-12);
-   ctx.textAlign='right';ctx.fillStyle='#aaa69c';ctx.font='500 17px Arial';ctx.fillText([m.date,m.time].filter(Boolean).join(' · ')||'DÍA Y HORARIO A CONFIRMAR',width-pad-22,y+34);
-   ctx.textAlign='left';ctx.fillStyle='#f6f5f1';ctx.font='800 27px Arial';ctx.fillText(teamName(m.home),pad+22,y+76);
-   ctx.textAlign='center';ctx.fillStyle='#f0ca67';ctx.font='900 25px Impact,Arial';ctx.fillText(m.status==='jugado'?(m.hg+'  -  '+m.ag):'VS',width/2,y+76);
-   ctx.textAlign='right';ctx.fillStyle='#f6f5f1';ctx.font='800 27px Arial';ctx.fillText(teamName(m.away),width-pad-22,y+76);
-   if(m.referee||m.note){ctx.textAlign='left';ctx.fillStyle='#aaa69c';ctx.font='500 14px Arial';ctx.fillText([m.referee?'Árbitro: '+m.referee:'',m.note||''].filter(Boolean).join('  ·  '),pad+22,y+96);}
+   const homeCrest=crestImages[crestIndex++],awayCrest=crestImages[crestIndex++];
+   ctx.fillStyle='#151515';ctx.fillRect(pad,y,width-pad*2,rowH-12);ctx.strokeStyle='rgba(217,170,50,.28)';ctx.lineWidth=1;ctx.strokeRect(pad,y,width-pad*2,rowH-12);
+   ctx.textAlign='right';ctx.fillStyle='#aaa69c';ctx.font='500 17px Arial';ctx.fillText([m.date,m.time].filter(Boolean).join(' · ')||'DÍA Y HORARIO A CONFIRMAR',width-pad-22,y+30);
+   drawExportTeamCrest(ctx,homeCrest,pad+18,y+38,64);
+   ctx.textAlign='left';ctx.fillStyle='#f6f5f1';ctx.font='800 25px Arial';ctx.fillText(teamName(m.home),pad+98,y+79);
+   ctx.textAlign='center';ctx.fillStyle='#f0ca67';ctx.font='900 25px Impact,Arial';ctx.fillText(m.status==='jugado'?(m.hg+'  -  '+m.ag):'VS',width/2,y+79);
+   drawExportTeamCrest(ctx,awayCrest,width-pad-82,y+38,64);
+   ctx.textAlign='right';ctx.fillStyle='#f6f5f1';ctx.font='800 25px Arial';ctx.fillText(teamName(m.away),width-pad-98,y+79);
+   if(m.referee||m.note){ctx.textAlign='left';ctx.fillStyle='#aaa69c';ctx.font='500 14px Arial';ctx.fillText([m.referee?'Árbitro: '+m.referee:'',m.note||''].filter(Boolean).join('  ·  '),pad+98,y+105);}
    y+=rowH;
   }
  }
@@ -587,39 +621,50 @@ function standings(upToRound=null){
 }
 function rankingRounds(){return [...new Set(db.matches.map(m=>Number(m.round||1)).filter(Number.isFinite))].sort((a,b)=>a-b);}
 function rankingExportButtons(kind){return rankingRounds().map(r=>'<button class="btn btn-outline btn-small" type="button" onclick="downloadRankingPng(\''+kind+'\','+r+')">⬇ Fecha '+r+'</button>').join('');}
-function downloadRankingPng(kind,round=null){
+async function downloadRankingPng(kind,round=null){
  const cols=[],rows=[];let title='',subtitle='';
  if(kind==='tabla'){
   title='TABLA DE POSICIONES';subtitle=round===null?'Acumulado general':'Acumulado hasta la fecha '+round;
   cols.push(['#',55],['Equipo',430],['PJ',85],['PG',85],['PE',85],['PP',85],['GF',85],['GC',85],['DG',85],['Pts',95]);
-  standings(round).forEach((t,i)=>rows.push([String(i+1),t.name,t.pj,t.pg,t.pe,t.pp,t.gf,t.gc,t.dg,t.pts]));
+  standings(round).forEach((t,i)=>rows.push({cells:[String(i+1),t.name,t.pj,t.pg,t.pe,t.pp,t.gf,t.gc,t.dg,t.pts],teamId:t.id}));
  }else if(kind==='valla'){
   title='VALLA MENOS VENCIDA';subtitle=round===null?'Acumulado general':'Acumulado hasta la fecha '+round;
   const data=standings(round).sort((a,b)=>a.pj===0&&b.pj>0?1:b.pj===0&&a.pj>0?-1:a.gc-b.gc||a.name.localeCompare(b.name));
   cols.push(['#',65],['Equipo',600],['PJ',130],['GC',130]);
-  data.forEach((t,i)=>rows.push([t.pj?String(i+1):'—',t.name,t.pj,t.gc]));
+  data.forEach((t,i)=>rows.push({cells:[t.pj?String(i+1):'—',t.name,t.pj,t.gc],teamId:t.id}));
  }else if(kind==='goleadores'){
   title='TABLA DE GOLEADORES';subtitle='Acumulado disponible del campeonato';
   cols.push(['#',75],['Jugador',520],['Equipo',500],['Goles',150]);
-  [...db.scorers].sort((a,b)=>Number(b.goals)-Number(a.goals)).forEach((x,i)=>rows.push([String(i+1),x.name,teamName(x.teamId),Number(x.goals)||0]));
+  [...db.scorers].sort((a,b)=>Number(b.goals)-Number(a.goals)).forEach((x,i)=>rows.push({cells:[String(i+1),x.name,teamName(x.teamId),Number(x.goals)||0],teamId:x.teamId}));
  }else if(kind==='fair'){
   title='FAIR PLAY';subtitle='Acumulado disponible · Amarilla 1 punto · Roja 3 puntos';
   cols.push(['#',75],['Equipo',600],['Amarillas',160],['Rojas',130],['Puntos',130]);
-  fairPlayRows().forEach((x,i)=>rows.push([String(i+1),x.name,x.yellow,x.red,x.score]));
+  fairPlayRows().forEach((x,i)=>rows.push({cells:[String(i+1),x.name,x.yellow,x.red,x.score],teamId:x.id}));
  }else return;
  if(!rows.length){toast('Todavía no hay datos para descargar.');return;}
- const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=66,headerH=300,pad=60,height=pad+headerH+rows.length*rowH+110;
+ const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=74,headerH=350,pad=60,height=pad+headerH+rows.length*rowH+110;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#19160f');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
- ctx.strokeStyle='rgba(217,170,50,.28)';ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
- ctx.textAlign='left';ctx.fillStyle='#f0ca67';ctx.font='800 27px Arial';ctx.fillText('TORNEO LA GAMBETA',pad,pad+24);
- ctx.fillStyle='#f6f5f1';ctx.font='900 58px Impact,Arial';ctx.fillText(title,pad,pad+100);
- ctx.fillStyle='#aaa69c';ctx.font='500 23px Arial';ctx.fillText(subtitle,pad,pad+150);
- ctx.fillStyle='#d9aa32';ctx.fillRect(pad,pad+180,180,6);
+ ctx.strokeStyle='rgba(217,170,50,.35)';ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
+ const [brandLogo,...teamCrests]=await Promise.all([loadExportImage('logo.webp'),...rows.map(row=>loadExportImage(db.teams.find(t=>t.id===row.teamId)?.logo))]);
+ drawExportBrand(ctx,width,pad,brandLogo,title,subtitle);
  let y=pad+headerH,x=pad;
  ctx.fillStyle='#d9aa32';ctx.fillRect(pad,y,width-pad*2,58);ctx.fillStyle='#17120a';ctx.font='900 19px Arial';
  cols.forEach(([label,w])=>{ctx.textAlign='left';ctx.fillText(label,pad+x-pad+12,y+36);x+=w;});y+=58;
- rows.forEach((row,i)=>{ctx.fillStyle=i%2?'#171717':'#222019';ctx.fillRect(pad,y,width-pad*2,rowH);x=pad;row.forEach((value,j)=>{ctx.textAlign='left';ctx.fillStyle=j===0?'#e7bd57':'#f2f0e9';ctx.font=j===1?'700 20px Arial':'600 19px Arial';let max=cols[j][1]-22,txt=String(value??'');while(ctx.measureText(txt).width>max&&txt.length>3)txt=txt.slice(0,-2)+'…';ctx.fillText(txt,x+12,y+40);x+=cols[j][1];});y+=rowH;});
+ rows.forEach((entry,i)=>{
+  ctx.fillStyle=i%2?'#171717':'#222019';ctx.fillRect(pad,y,width-pad*2,rowH);x=pad;
+  entry.cells.forEach((value,j)=>{
+   ctx.textAlign='left';ctx.fillStyle=j===0?'#e7bd57':'#f2f0e9';
+   if(j===1&&entry.teamId&&kind!=='goleadores'){
+    drawExportTeamCrest(ctx,teamCrests[i],x+10,y+7,58);
+    ctx.font='700 20px Arial';let name=String(value??''),max=cols[j][1]-88;while(ctx.measureText(name).width>max&&name.length>3)name=name.slice(0,-2)+'…';ctx.fillText(name,x+78,y+45);
+   }else{
+    ctx.font=j===1?'700 20px Arial':'600 19px Arial';let max=cols[j][1]-22,txt=String(value??'');while(ctx.measureText(txt).width>max&&txt.length>3)txt=txt.slice(0,-2)+'…';ctx.fillText(txt,x+12,y+45);
+   }
+   x+=cols[j][1];
+  });
+  y+=rowH;
+ });
  ctx.fillStyle='#d9aa32';ctx.fillRect(pad,height-pad-48,width-pad*2,2);ctx.fillStyle='#aaa69c';ctx.font='600 16px Arial';ctx.textAlign='left';ctx.fillText('TORNEO LA GAMBETA · FÚTBOL 9 · LA PLATA',pad,height-pad-16);
  canvas.toBlob(blob=>{if(!blob){toast('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='la-gambeta-'+kind+(round===null?'-general':'-hasta-fecha-'+round)+'.png';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Imagen PNG descargada.');},'image/png');
 }
