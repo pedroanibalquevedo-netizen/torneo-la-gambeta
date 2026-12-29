@@ -642,7 +642,7 @@ async function downloadRankingPng(kind,round=null){
   fairPlayRows().forEach((x,i)=>rows.push({cells:[String(i+1),x.name,x.yellow,x.red,x.score],teamId:x.id}));
  }else return;
  if(!rows.length){toast('Todavía no hay datos para descargar.');return;}
- const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=74,headerH=350,pad=60,height=pad+headerH+rows.length*rowH+110;
+ const width=cols.reduce((n,x)=>n+x[1],0)+120,rowH=74,headerH=350,pad=60,height=pad+headerH+58+rows.length*rowH+150;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#090909');bg.addColorStop(.55,'#19160f');bg.addColorStop(1,'#080808');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  ctx.strokeStyle='rgba(217,170,50,.35)';ctx.lineWidth=3;ctx.strokeRect(24,24,width-48,height-48);
