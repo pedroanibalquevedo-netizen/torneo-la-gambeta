@@ -6,7 +6,17 @@ const storedDb=(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}ca
 let db={...blank(),...(storedDb&&typeof storedDb==='object'?storedDb:{})}, view='inicio', editAction=null, keepEditOpen=false, matchCardsMatch=null;
 // Disponible antes del primer render: nav() consulta esta lista.
 let cloudTournaments=[];
-function defaultTournament(items){return items.find(t=>String(t?.name||'').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'')==='masculino libre')||items[0]||null;}
+function tournamentNameKey(value){return String(value||'').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function defaultTournament(items){return items.find(t=>tournamentNameKey(t?.name)==='masculino libre')||items[0]||null;}
+async function ensureDefaultTournament(items){
+ const preferred=items.find(t=>tournamentNameKey(t?.name)==='masculino libre');
+ if(preferred)return preferred;
+ if(!isAdmin())return items[0]||null;
+ const result=await cloud.from('tournaments').insert({name:'Masculino Libre',is_published:true}).select('id,name,is_published').single();
+ if(result.error){console.error('[La Gambeta] No se pudo crear la categoría principal Masculino Libre.',result.error);return items[0]||null;}
+ items.push(result.data);
+ return result.data;
+}
 for(const key of ['delegates','teams','matches','scorers','fair','matchCards','sanctions','referees'])if(!Array.isArray(db[key]))db[key]=[];
 if(!Number.isFinite(Number(db.rounds)))db.rounds=1;
 db.session=null; // La sesión válida siempre se recupera desde Supabase.
@@ -1050,7 +1060,7 @@ async function startCloudApp(){
   await loadMarketingSettings();
   const t=await cloudRequest(()=>cloud.from('tournaments').select('id,name,is_published').order('name'),'la lista de campeonatos');
   cloudTournaments=t.data||[];
-  cloudTournamentId=defaultTournament(cloudTournaments)?.id||null;
+  cloudTournamentId=(await ensureDefaultTournament(cloudTournaments))?.id||null;
   renderCategoryTabs();
   if(!cloudTournaments.length){
    if(isAdmin())toast('Todavía no hay campeonatos. Usá + Torneo para crear el primero.');
@@ -1097,7 +1107,7 @@ $('#login-form').onsubmit=async e=>{
   // tener torneos privados que no eran visibles antes de iniciar sesión.
   const tournamentsResult=await cloudRequest(()=>cloud.from('tournaments').select('id,name,is_published').order('name'),'la lista de campeonatos');
   cloudTournaments=tournamentsResult.data||[];
-  cloudTournamentId=defaultTournament(cloudTournaments)?.id||null;
+  cloudTournamentId=(await ensureDefaultTournament(cloudTournaments))?.id||null;
   $('#login-dialog').close();
   if(cloudTournamentId)await loadCloudData();
   render();
