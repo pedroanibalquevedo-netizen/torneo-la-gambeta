@@ -16,7 +16,7 @@
         <div><strong>TORNEO <span>LA GAMBETA</span></strong><small>TORNEO DE FÚTBOL 9 · LA PLATA</small></div>
       </div>
       <div class="top-actions">
-        <section class="category-picker top-category-picker hidden" id="category-tabs" aria-label="Seleccionar campeonato"></section>
+        
         <span id="role-pill" class="role-pill">PÚBLICO</span>
         <button class="btn btn-ghost" id="login-open">Ingresar</button>
         <button class="btn btn-gold hidden" id="logout">Salir</button>
@@ -28,6 +28,7 @@
       <div id="sponsors-slot"></div>
       <section class="championship-area" id="campeonato">
         <div class="championship-heading"><p class="eyebrow">INFORMACIÓN DEPORTIVA</p><h2>CAMPEONATO · SEGUÍ EL TORNEO</h2><p>Equipos, fixture, resultados, posiciones y estadísticas oficiales.</p></div>
+      <section class="category-picker admin-category-manager hidden" id="category-tabs" aria-label="Administrar categorías"></section>
       <section class="stats-strip" id="summary"></section>
       
       <nav class="tabs" id="tabs">
@@ -83,7 +84,7 @@
         if (appStarted) return;
         appStarted = true;
         var app = document.createElement('script');
-        app.src = 'app.js?v=130';
+        app.src = 'app.js?v=131';
         app.onerror = function () {
           showBootError('No se pudo cargar la aplicación. Revisá la conexión e intentá recargar.');
         };
