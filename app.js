@@ -29,6 +29,38 @@ function canEdit(){return isAdmin()}
 function teamName(id){return db.teams.find(t=>t.id===id)?.name||'Equipo pendiente'}
 function img(src,cls='mini-logo'){return src?`<img class="${cls}" src="${src}" alt="">`:`<span class="${cls} placeholder">⚽</span>`}
 function summary(){let played=db.matches.filter(m=>m.status==='jugado').length;$('#summary').innerHTML=[[''+db.teams.length,'EQUIPOS'],[''+db.matches.length,'PARTIDOS'],[''+played,'JUGADOS'],[''+db.scorers.reduce((a,s)=>a+(+s.goals||0),0),'GOLES']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
+async function deleteCurrentTournament(button){
+ if(!isAdmin()||!cloud){toast('Esta acción es exclusiva del administrador.');return;}
+ const current=cloudTournaments.find(t=>String(t.id)===String(cloudTournamentId));
+ if(!current){toast('Seleccioná primero una categoría.');return;}
+ if(cloudTournaments.length<=1){toast('No se puede eliminar la última categoría.');return;}
+ if(!confirm('¿Eliminar únicamente la categoría "'+(current.name||'')+'" ? Esta acción no se puede deshacer.'))return;
+ button.disabled=true;
+ try{
+  const relatedTables=['teams','matches','scorers','fair_play','match_cards','disciplinary_sanctions'];
+  const used=[];
+  for(const table of relatedTables){
+   const check=await cloud.from(table).select('id',{count:'exact',head:true}).eq('tournament_id',current.id);
+   if(check.error)throw new Error('No se pudo verificar la tabla '+table+'. Por seguridad, no se eliminó la categoría. '+check.error.message);
+   if((check.count||0)>0)used.push(table);
+  }
+  if(used.length)throw new Error('La categoría tiene información cargada ('+used.join(', ')+'). Quitá esos registros desde sus secciones antes de eliminarla.');
+  const removed=await cloud.from('tournaments').delete().eq('id',current.id).select('id').maybeSingle();
+  if(removed.error)throw removed.error;
+  if(!removed.data)throw new Error('Supabase no confirmó el borrado. Revisá los permisos de administrador.');
+  cloudTournaments=cloudTournaments.filter(t=>String(t.id)!==String(current.id));
+  cloudTournamentId=defaultTournament(cloudTournaments)?.id||null;
+  renderCategoryTabs();
+  if(cloudTournamentId)await loadCloudData();
+  else render();
+  toast('Categoría "'+(current.name||'')+'" eliminada.');
+ }catch(err){
+  console.error('[La Gambeta] No se pudo eliminar la categoría:',err);
+  toast(err.message||'No se pudo eliminar la categoría.');
+ }finally{
+  button.disabled=false;
+ }
+}
 function renderCategoryTabs(){
  const host=$('#category-tabs');
  if(!host)return;
@@ -42,7 +74,8 @@ function renderCategoryTabs(){
  const current=items.find(t=>String(t.id)===String(cloudTournamentId))||items[0];
  cloudTournamentId=current.id;
  const menuId='tournament-picker-menu';
- host.innerHTML='<div class="category-select-wrap"><button id="tournament-picker-button" class="category-picker-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="'+menuId+'"><span>'+esc(current.name||'Campeonato')+'</span><span aria-hidden="true">▾</span></button><div id="'+menuId+'" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(String(t.id)===String(current.id)?' selected':'')+'" role="menuitem" data-tournament-id="'+esc(t.id)+'">'+esc(t.name||'Campeonato')+'</button>').join('')+'</div></div>';
+ const deleteOption=isAdmin()?'<button type="button" class="category-picker-option" data-delete-current-category style="color:#f08a80;border-top:1px solid #454545;margin-top:5px" role="menuitem">Eliminar categoría seleccionada</button>':'';
+ host.innerHTML='<div class="category-select-wrap"><button id="tournament-picker-button" class="category-picker-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="'+menuId+'"><span>'+esc(current.name||'Campeonato')+'</span><span aria-hidden="true">▾</span></button><div id="'+menuId+'" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(String(t.id)===String(current.id)?' selected':'')+'" role="menuitem" data-tournament-id="'+esc(t.id)+'">'+esc(t.name||'Campeonato')+'</button>').join('')+deleteOption+'</div></div>';
  host.classList.remove('hidden');
  host.style.display='flex';
  const trigger=$('#tournament-picker-button');
@@ -66,6 +99,14 @@ function renderCategoryTabs(){
    render();
    loadCloudData();
   });
+ });
+ const deleteButton=menu.querySelector('[data-delete-current-category]');
+ if(deleteButton)deleteButton.addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  menu.classList.add('hidden');
+  trigger.setAttribute('aria-expanded','false');
+  deleteCurrentTournament(deleteButton);
  });
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
