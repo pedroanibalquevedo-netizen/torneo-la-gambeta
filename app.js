@@ -74,8 +74,7 @@ function renderCategoryTabs(){
  const current=items.find(t=>String(t.id)===String(cloudTournamentId))||items[0];
  cloudTournamentId=current.id;
  const menuId='tournament-picker-menu';
- const deleteOption=isAdmin()?'<button type="button" class="category-picker-option" data-delete-current-category style="color:#f08a80;border-top:1px solid #454545;margin-top:5px" role="menuitem">Eliminar categoría seleccionada</button>':'';
- host.innerHTML='<div class="category-select-wrap"><button id="tournament-picker-button" class="category-picker-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="'+menuId+'"><span>'+esc(current.name||'Campeonato')+'</span><span aria-hidden="true">▾</span></button><div id="'+menuId+'" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(String(t.id)===String(current.id)?' selected':'')+'" role="menuitem" data-tournament-id="'+esc(t.id)+'">'+esc(t.name||'Campeonato')+'</button>').join('')+deleteOption+'</div></div>';
+ host.innerHTML='<div class="category-select-wrap"><button id="tournament-picker-button" class="category-picker-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="'+menuId+'"><span>'+esc(current.name||'Campeonato')+'</span><span aria-hidden="true">▾</span></button><div id="'+menuId+'" class="category-picker-menu hidden" role="menu">'+items.map(t=>'<button type="button" class="category-picker-option'+(String(t.id)===String(current.id)?' selected':'')+'" role="menuitem" data-tournament-id="'+esc(t.id)+'">'+esc(t.name||'Campeonato')+'</button>').join('')+'</div></div>'+(isAdmin()?'<button id="delete-category-button" type="button" class="btn btn-danger btn-small" style="white-space:nowrap">Eliminar categoría</button>':'');
  host.classList.remove('hidden');
  host.style.display='flex';
  const trigger=$('#tournament-picker-button');
@@ -100,14 +99,8 @@ function renderCategoryTabs(){
    loadCloudData();
   });
  });
- const deleteButton=menu.querySelector('[data-delete-current-category]');
- if(deleteButton)deleteButton.addEventListener('click',event=>{
-  event.preventDefault();
-  event.stopPropagation();
-  menu.classList.add('hidden');
-  trigger.setAttribute('aria-expanded','false');
-  deleteCurrentTournament(deleteButton);
- });
+ const deleteButton=$('#delete-category-button');
+ if(deleteButton)deleteButton.addEventListener('click',()=>deleteCurrentTournament(deleteButton));
 }
 function nav(){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));document.body.dataset.view=view;$('#role-pill').textContent=isAdmin()?'ORGANIZADOR':db.session?.role==='delegate'?'DELEGADO':'PÚBLICO';$('#login-open').classList.toggle('hidden',!!db.session);$('#logout').classList.toggle('hidden',!db.session);const create=$('#create-tournament');if(create)create.style.display=isAdmin()?'inline-flex':'none';renderCategoryTabs();}
 function sectionHead(title,desc,action=''){return `<div class="section-head"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
